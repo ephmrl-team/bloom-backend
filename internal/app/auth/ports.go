@@ -1,7 +1,7 @@
 package auth
 
 import (
-	"github.com/slipe-fun/skid-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/slipe-fun/skid-v4/pkg/identity"
 )
 

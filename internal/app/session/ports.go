@@ -1,6 +1,6 @@
 package session
 
-import "github.com/slipe-fun/skid-backend/internal/domain"
+import "github.com/ephmrl-team/bloom-backend/internal/domain"
 
 type SessionRepo interface {
 	Create(session *domain.Session) (*domain.Session, error)

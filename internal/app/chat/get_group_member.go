@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/slipe-fun/skid-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
 )
 
 func (c *ChatApp) GetGroupMember(ctx context.Context, memberID, groupID int) (*domain.GroupMember, error) {

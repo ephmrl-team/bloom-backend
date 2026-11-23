@@ -4,8 +4,8 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/slipe-fun/skid-backend/internal/domain"
-	"github.com/slipe-fun/skid-backend/internal/pkg/logger"
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
 )
 
 func (s *SessionApp) GetUserSessions(user_id int) ([]*domain.Session, error) {

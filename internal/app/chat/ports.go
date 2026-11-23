@@ -3,7 +3,7 @@ package chat
 import (
 	"context"
 
-	"github.com/slipe-fun/skid-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
 )
 
 type ChatRepo interface {

@@ -3,8 +3,8 @@ package chat
 import (
 	"context"
 
-	"github.com/slipe-fun/skid-backend/internal/domain"
-	"github.com/slipe-fun/skid-backend/internal/pkg/logger"
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
 )
 
 func (c *ChatApp) CreatePrivateChat(user_id, recipient int, handshake domain.Handshake) (*domain.Chat, error) {

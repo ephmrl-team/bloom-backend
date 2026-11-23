@@ -1,9 +1,9 @@
 package middleware
 
 import (
+	"github.com/ephmrl-team/bloom-backend/internal/app/session"
+	"github.com/ephmrl-team/bloom-backend/internal/app/user"
 	"github.com/gofiber/fiber/v2"
-	"github.com/slipe-fun/skid-backend/internal/app/session"
-	"github.com/slipe-fun/skid-backend/internal/app/user"
 )
 
 type AuthMiddleware struct {

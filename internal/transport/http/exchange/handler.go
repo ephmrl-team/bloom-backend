@@ -1,6 +1,6 @@
 package exchange
 
-import "github.com/slipe-fun/skid-backend/internal/transport/ws/types"
+import "github.com/ephmrl-team/bloom-backend/internal/transport/ws/types"
 
 type ExchangeHandler struct {
 	exchangeApp ExchangeApp

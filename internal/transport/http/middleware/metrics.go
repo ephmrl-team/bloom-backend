@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 	"github.com/gofiber/fiber/v2"
-	"github.com/slipe-fun/skid-backend/internal/metrics"
 )
 
 func MetricsMiddleware() fiber.Handler {

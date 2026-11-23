@@ -1,8 +1,8 @@
 package keys
 
 import (
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/gofiber/fiber/v2"
-	"github.com/slipe-fun/skid-backend/internal/domain"
 )
 
 func (h *KeysHandler) GetUserKeys(c *fiber.Ctx) error {

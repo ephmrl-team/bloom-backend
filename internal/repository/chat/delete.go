@@ -3,7 +3,7 @@ package chat
 import (
 	"time"
 
-	"github.com/slipe-fun/skid-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 )
 
 func (r *ChatRepo) Delete(id int) error {

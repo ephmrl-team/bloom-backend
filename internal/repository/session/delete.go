@@ -3,7 +3,7 @@ package session
 import (
 	"time"
 
-	"github.com/slipe-fun/skid-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 )
 
 func (r *SessionRepo) Delete(id int) error {

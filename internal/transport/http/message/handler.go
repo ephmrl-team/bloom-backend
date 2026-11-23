@@ -1,7 +1,7 @@
 package message
 
 import (
-	"github.com/slipe-fun/skid-backend/internal/transport/ws/types"
+	"github.com/ephmrl-team/bloom-backend/internal/transport/ws/types"
 )
 
 type MessageHandler struct {

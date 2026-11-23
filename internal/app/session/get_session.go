@@ -1,8 +1,8 @@
 package session
 
 import (
-	"github.com/slipe-fun/skid-backend/internal/domain"
-	"github.com/slipe-fun/skid-backend/internal/pkg/crypto"
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/crypto"
 )
 
 func (s *SessionApp) GetSession(token string) (*domain.Session, error) {

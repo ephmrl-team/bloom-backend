@@ -1,8 +1,8 @@
 package user
 
 import (
-	"github.com/slipe-fun/skid-backend/internal/domain"
-	"github.com/slipe-fun/skid-backend/internal/pkg/logger"
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
 )
 
 func (u *UserApp) SearchUsersByUsername(username string, limit, offset int) ([]*domain.User, error) {

@@ -1,6 +1,6 @@
 package chat
 
-import "github.com/slipe-fun/skid-backend/internal/domain"
+import "github.com/ephmrl-team/bloom-backend/internal/domain"
 
 type UserRepo interface {
 	GetByID(id int) (*domain.User, error)

@@ -1,9 +1,9 @@
 package keys
 
 import (
-	"github.com/slipe-fun/skid-backend/internal/domain"
-	"github.com/slipe-fun/skid-backend/internal/pkg/crypto"
-	"github.com/slipe-fun/skid-backend/internal/pkg/logger"
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/crypto"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
 	"github.com/slipe-fun/skid-v4/pkg/identity"
 )
 

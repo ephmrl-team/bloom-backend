@@ -1,4 +1,4 @@
-module github.com/slipe-fun/skid-backend
+module github.com/ephmrl-team/bloom-backend
 
 go 1.26.4
 

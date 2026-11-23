@@ -1,6 +1,6 @@
 package chat
 
-import "github.com/slipe-fun/skid-backend/internal/transport/ws/types"
+import "github.com/ephmrl-team/bloom-backend/internal/transport/ws/types"
 
 type ChatHandler struct {
 	chatApp    ChatApp

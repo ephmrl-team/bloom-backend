@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/slipe-fun/skid-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
 )
 
 type ChatApp interface {

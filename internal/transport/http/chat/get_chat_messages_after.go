@@ -1,8 +1,8 @@
 package chat
 
 import (
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/gofiber/fiber/v2"
-	"github.com/slipe-fun/skid-backend/internal/domain"
 )
 
 func (h *ChatHandler) GetChatMessagesAfter(c *fiber.Ctx) error {

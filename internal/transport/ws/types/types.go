@@ -4,10 +4,10 @@ import (
 	"sync"
 	"time"
 
+	ChatApp "github.com/ephmrl-team/bloom-backend/internal/app/chat"
+	SessionApp "github.com/ephmrl-team/bloom-backend/internal/app/session"
+	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 	"github.com/gofiber/websocket/v2"
-	ChatApp "github.com/slipe-fun/skid-backend/internal/app/chat"
-	SessionApp "github.com/slipe-fun/skid-backend/internal/app/session"
-	"github.com/slipe-fun/skid-backend/internal/metrics"
 )
 
 const (

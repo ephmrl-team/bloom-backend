@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/slipe-fun/skid-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 )
 
 func (r *MessageRepo) UpdateMessagesSeenStatus(messages []int, seenTime time.Time) error {

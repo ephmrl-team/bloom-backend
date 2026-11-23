@@ -3,7 +3,7 @@ package keys
 import (
 	"time"
 
-	"github.com/slipe-fun/skid-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 )
 
 func (k *KeysRepo) Delete(user_id int) error {

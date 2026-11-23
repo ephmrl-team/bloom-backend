@@ -3,8 +3,8 @@ package message
 import (
 	"time"
 
-	"github.com/slipe-fun/skid-backend/internal/domain"
-	"github.com/slipe-fun/skid-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 )
 
 func (r *MessageRepo) GetChatLatestMessages(chatID, count int) ([]*domain.Message, error) {

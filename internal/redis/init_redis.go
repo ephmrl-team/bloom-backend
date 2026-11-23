@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/ephmrl-team/bloom-backend/internal/config"
 	"github.com/redis/go-redis/v9"
-	"github.com/slipe-fun/skid-backend/internal/config"
 )
 
 func InitRedis(cfg *config.Config) (*redis.Client, error) {

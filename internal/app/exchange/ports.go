@@ -1,6 +1,6 @@
 package exchange
 
-import "github.com/slipe-fun/skid-backend/internal/domain"
+import "github.com/ephmrl-team/bloom-backend/internal/domain"
 
 type SessionApp interface {
 	CreateSession(user_id int) (string, *domain.Session, error)

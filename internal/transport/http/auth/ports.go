@@ -1,6 +1,6 @@
 package auth
 
-import "github.com/slipe-fun/skid-backend/internal/domain"
+import "github.com/ephmrl-team/bloom-backend/internal/domain"
 
 type AuthApp interface {
 	Register(req *domain.KeysRequest) (string, *domain.User, *domain.Session, error)

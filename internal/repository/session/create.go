@@ -3,13 +3,13 @@ package session
 import (
 	"time"
 
-	"github.com/slipe-fun/skid-backend/internal/domain"
-	"github.com/slipe-fun/skid-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 )
 
 func (r *SessionRepo) Create(session *domain.Session) (*domain.Session, error) {
-	query := `INSERT INTO sessions (token, user_id) 
-	          VALUES ($1, $2) 
+	query := `INSERT INTO sessions (token, user_id)
+	          VALUES ($1, $2)
 	          RETURNING id, token, user_id, revoked_at, created_at`
 
 	var created domain.Session

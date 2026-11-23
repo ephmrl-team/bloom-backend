@@ -1,7 +1,7 @@
 package keys
 
 import (
-	"github.com/slipe-fun/skid-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
 )
 
 type KeysRepo interface {

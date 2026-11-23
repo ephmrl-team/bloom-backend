@@ -1,6 +1,6 @@
 package chat
 
-import "github.com/slipe-fun/skid-backend/internal/domain"
+import "github.com/ephmrl-team/bloom-backend/internal/domain"
 
 func (c *ChatApp) GetOtherMember(chat *domain.Chat, memberID int) *domain.User {
 	for _, m := range chat.Members {

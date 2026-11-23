@@ -1,8 +1,8 @@
 package session
 
 import (
+	UserRepo "github.com/ephmrl-team/bloom-backend/internal/repository/user"
 	"github.com/jmoiron/sqlx"
-	UserRepo "github.com/slipe-fun/skid-backend/internal/repository/user"
 )
 
 type SessionRepo struct {

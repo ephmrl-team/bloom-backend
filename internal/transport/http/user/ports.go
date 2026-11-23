@@ -1,6 +1,6 @@
 package user
 
-import "github.com/slipe-fun/skid-backend/internal/domain"
+import "github.com/ephmrl-team/bloom-backend/internal/domain"
 
 type UserApp interface {
 	GetAllUsers(limit, offset int) ([]*domain.User, error)

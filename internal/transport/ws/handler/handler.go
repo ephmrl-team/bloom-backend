@@ -4,9 +4,9 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/ephmrl-team/bloom-backend/internal/transport/ws/events"
+	"github.com/ephmrl-team/bloom-backend/internal/transport/ws/types"
 	"github.com/gofiber/websocket/v2"
-	"github.com/slipe-fun/skid-backend/internal/transport/ws/events"
-	"github.com/slipe-fun/skid-backend/internal/transport/ws/types"
 )
 
 const (

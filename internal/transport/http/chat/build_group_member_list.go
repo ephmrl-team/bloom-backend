@@ -1,10 +1,10 @@
 package chat
 
 import (
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/crypto"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/crypto/validations"
 	"github.com/gofiber/fiber/v2"
-	"github.com/slipe-fun/skid-backend/internal/domain"
-	"github.com/slipe-fun/skid-backend/internal/pkg/crypto"
-	"github.com/slipe-fun/skid-backend/internal/pkg/crypto/validations"
 )
 
 type Member struct {

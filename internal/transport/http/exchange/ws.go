@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
+	"github.com/ephmrl-team/bloom-backend/internal/transport/ws/types"
 	"github.com/gofiber/websocket/v2"
 	"github.com/redis/go-redis/v9"
-	"github.com/slipe-fun/skid-backend/internal/transport/ws/types"
 )
 
 const (

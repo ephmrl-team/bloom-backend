@@ -5,10 +5,10 @@ import (
 	"database/sql"
 	"errors"
 
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/crypto"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
 	"github.com/redis/go-redis/v9"
-	"github.com/slipe-fun/skid-backend/internal/domain"
-	"github.com/slipe-fun/skid-backend/internal/pkg/crypto"
-	"github.com/slipe-fun/skid-backend/internal/pkg/logger"
 )
 
 func (a *AuthApp) LoginFinish(user_id, signature string) (string, *domain.User, *domain.Session, error) {

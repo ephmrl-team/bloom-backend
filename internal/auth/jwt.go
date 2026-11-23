@@ -5,8 +5,8 @@ import (
 	"encoding/hex"
 	"time"
 
+	"github.com/ephmrl-team/bloom-backend/internal/config"
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/slipe-fun/skid-backend/internal/config"
 )
 
 type JWTService struct {

@@ -5,9 +5,9 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/slipe-fun/skid-backend/internal/config"
-	"github.com/slipe-fun/skid-backend/internal/domain"
-	"github.com/slipe-fun/skid-backend/internal/pkg/logger"
+	"github.com/ephmrl-team/bloom-backend/internal/config"
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
 )
 
 func (u *UserApp) EditUser(user_id int, editedUser *domain.User) (*domain.User, error) {

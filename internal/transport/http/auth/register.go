@@ -1,9 +1,9 @@
 package auth
 
 import (
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/crypto"
 	"github.com/gofiber/fiber/v2"
-	"github.com/slipe-fun/skid-backend/internal/domain"
-	"github.com/slipe-fun/skid-backend/internal/pkg/crypto"
 )
 
 func (h *AuthHandler) Register(c *fiber.Ctx) error {

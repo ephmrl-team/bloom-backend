@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"log"
 
+	"github.com/ephmrl-team/bloom-backend/internal/config"
 	"github.com/jmoiron/sqlx"
 	_ "github.com/lib/pq"
-	"github.com/slipe-fun/skid-backend/internal/config"
 )
 
 func InitDB(cfg *config.Config) *sqlx.DB {

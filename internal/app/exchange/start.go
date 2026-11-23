@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
 	"github.com/google/uuid"
-	"github.com/slipe-fun/skid-backend/internal/domain"
-	"github.com/slipe-fun/skid-backend/internal/pkg/logger"
 )
 
 func (e *ExchangeApp) StartSession() (string, error) {

@@ -3,13 +3,13 @@ package keys
 import (
 	"time"
 
-	"github.com/slipe-fun/skid-backend/internal/domain"
-	"github.com/slipe-fun/skid-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 )
 
 func (k *KeysRepo) Create(keys *domain.EncryptedKeys) (*domain.EncryptedKeys, error) {
-	query := `INSERT INTO keys (user_id, type, version, ciphertext, nonce, salt, signature) 
-	          VALUES ($1, $2, $3, $4, $5, $6, $7) 
+	query := `INSERT INTO keys (user_id, type, version, ciphertext, nonce, salt, signature)
+	          VALUES ($1, $2, $3, $4, $5, $6, $7)
 	          RETURNING id, user_id, type, version, ciphertext, nonce, salt, signature`
 
 	var created domain.EncryptedKeys

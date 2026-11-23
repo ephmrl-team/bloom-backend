@@ -3,7 +3,7 @@ package events
 import (
 	"encoding/json"
 
-	"github.com/slipe-fun/skid-backend/internal/transport/ws/types"
+	"github.com/ephmrl-team/bloom-backend/internal/transport/ws/types"
 )
 
 func SendError(client *types.Client, errMsg string) {

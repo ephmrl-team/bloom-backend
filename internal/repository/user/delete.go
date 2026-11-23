@@ -3,7 +3,7 @@ package user
 import (
 	"time"
 
-	"github.com/slipe-fun/skid-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 )
 
 func (r *UserRepo) Delete(id int) error {
