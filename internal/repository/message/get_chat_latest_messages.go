@@ -18,7 +18,6 @@ func (r *MessageRepo) GetChatLatestMessages(chatID, count int) ([]*domain.Messag
 		nonce,
 		salt,
 		chat_id,
-		seen,
 		reply_to
 	FROM (
 		SELECT
@@ -28,7 +27,6 @@ func (r *MessageRepo) GetChatLatestMessages(chatID, count int) ([]*domain.Messag
 			nonce,
 			salt,
 			chat_id,
-			seen,
 			reply_to
 		FROM messages
 		WHERE chat_id = $1
@@ -57,7 +55,6 @@ func (r *MessageRepo) GetChatLatestMessages(chatID, count int) ([]*domain.Messag
 			&message.Nonce,
 			&message.Salt,
 			&message.ChatID,
-			&message.Seen,
 			&message.ReplyTo,
 		)
 		if err != nil {

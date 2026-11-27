@@ -8,40 +8,37 @@ import (
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
 )
 
-func (m *MessageApp) UpdateMessagesSeenStatus(ctx context.Context, user_id, chatID int, messageIDs []int) (*[]int, *time.Time, *domain.Chat, error) {
-	chat, err := m.chats.GetChatByID(ctx, user_id, chatID)
+func (m *MessageApp) UpdateMessagesSeenStatus(ctx context.Context, userID, chatID int, messageIDs []int) ([]int, *domain.ChatReadState, *domain.Chat, error) {
+	chat, err := m.chats.GetChatByID(ctx, userID, chatID)
 	if err != nil {
 		return nil, nil, nil, err
+	}
+
+	if chat.Type != "private" {
+		return nil, nil, nil, domain.InvalidRequest("read receipts are not supported for group chats")
 	}
 
 	if len(messageIDs) == 0 {
 		return nil, nil, nil, domain.InvalidData("no message ids provided")
 	}
 
-	var validMessages []int
-	for i := range messageIDs {
-		message, err := m.messages.GetByID(messageIDs[i])
-		if err != nil {
-			continue
-		}
-
-		if message.Seen != nil || message.ChatID == 0 || message.ChatID != chat.ID {
-			continue
-		}
-
-		validMessages = append(validMessages, messageIDs[i])
+	validMessages, err := m.messages.FilterMessageIDsByChat(chat.ID, userID, messageIDs)
+	if err != nil {
+		logger.LogError(err.Error(), "message-app")
+		return nil, nil, nil, domain.Failed("failed to update message seen status")
 	}
 
 	if len(validMessages) == 0 {
 		return nil, nil, nil, domain.InvalidData("no valid messages to update")
 	}
 
-	seenAt := time.Now()
-	updateMessageError := m.messages.UpdateMessagesSeenStatus(validMessages, seenAt)
-	if updateMessageError != nil {
-		logger.LogError(updateMessageError.Error(), "message-app")
+	lastReadMessageID := validMessages[len(validMessages)-1]
+
+	state, err := m.messages.MarkChatRead(chat.ID, userID, lastReadMessageID, time.Now())
+	if err != nil {
+		logger.LogError(err.Error(), "message-app")
 		return nil, nil, nil, domain.Failed("failed to update message seen status")
 	}
 
-	return &validMessages, &seenAt, chat, nil
+	return validMessages, state, chat, nil
 }

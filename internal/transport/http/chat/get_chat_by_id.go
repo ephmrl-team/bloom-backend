@@ -81,10 +81,30 @@ func (h *ChatHandler) GetChatByID(c *fiber.Ctx) error {
 		})
 	}
 
+	readInfo, err := h.messageApp.GetChatReadInfo(c.Context(), session.UserID, chat.ID)
+	if appErr, ok := err.(*domain.AppError); ok {
+		return c.Status(appErr.Status).JSON(fiber.Map{
+			"error":   appErr.Code,
+			"message": appErr.Msg,
+		})
+	}
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "internal_error",
+			"message": "internal error",
+		})
+	}
+
+	readState := fiber.Map{
+		"last_read_message_id": readInfo.LastReadMessageID,
+		"last_read_at":         readInfo.LastReadAt,
+	}
+
 	return c.JSON(fiber.Map{
 		"id":         chat.ID,
 		"members":    chat.Members,
 		"handshake":  chat.Handshake,
+		"read_state": readState,
 		"created_at": chat.CreatedAt,
 	})
 }

@@ -2,6 +2,7 @@ package message
 
 import (
 	"context"
+	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
@@ -29,12 +30,19 @@ func (m *MessageApp) Send(ctx context.Context, user_id int, message *domain.Sock
 		Nonce:           message.Nonce,
 		Salt:            message.Salt,
 		ChatID:          message.ChatID,
+		AuthorID:        pointer.Intptr(user_id),
 		ReplyTo:         pointer.Intptr(message.ReplyTo),
 		ClientMessageID: pointer.Strptr(message.ClientMessageID),
 	})
 	if err != nil {
 		logger.LogError(err.Error(), "message-app")
 		return nil, nil, false, domain.Failed("failed to create message")
+	}
+
+	if chat.Type == "private" {
+		if _, err := m.messages.MarkChatRead(chat.ID, user_id, newMessage.ID, time.Now()); err != nil {
+			logger.LogError(err.Error(), "message-app")
+		}
 	}
 
 	createdMessage := &domain.MessageWithReply{

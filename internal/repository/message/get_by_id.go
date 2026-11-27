@@ -17,7 +17,6 @@ func (r *MessageRepo) GetByID(id int) (*domain.Message, error) {
 		nonce,
 		salt,
 		chat_id,
-		seen,
 		reply_to
 	FROM messages WHERE id = $1`
 

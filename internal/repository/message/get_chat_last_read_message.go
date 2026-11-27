@@ -7,25 +7,24 @@ import (
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 )
 
-func (r *MessageRepo) GetChatLastReadMessage(chatID int) (*domain.Message, error) {
+func (r *MessageRepo) GetChatLastReadMessage(chatID, userID int) (*domain.Message, error) {
 	var message domain.Message
 
 	query := `SELECT
-		id,
-		version,
-		ciphertext,
-		nonce,
-		salt,
-		chat_id,
-		seen,
-		reply_to
-	FROM messages WHERE chat_id = $1 AND seen IS NOT NULL
-	ORDER BY id DESC
-	LIMIT 1`
+		m.id,
+		m.version,
+		m.ciphertext,
+		m.nonce,
+		m.salt,
+		m.chat_id,
+		m.reply_to
+	FROM chat_read_state s
+	JOIN messages m ON m.id = s.last_read_message_id
+	WHERE s.chat_id = $1 AND s.user_id = $2`
 
 	start := time.Now()
 
-	err := r.db.Get(&message, query, chatID)
+	err := r.db.Get(&message, query, chatID, userID)
 
 	duration := time.Since(start)
 

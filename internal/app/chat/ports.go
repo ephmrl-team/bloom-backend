@@ -23,5 +23,6 @@ type GroupMemberRepo interface {
 }
 
 type MessageRepo interface {
-	GetChatLastReadMessage(chatID int) (*domain.Message, error)
+	GetChatReadInfo(chatID, userID int) (*domain.ChatReadInfo, error)
+	GetByID(id int) (*domain.Message, error)
 }

@@ -68,4 +68,5 @@ type ChatWithLastMessage struct {
 	CreatedAt       time.Time  `json:"created_at" db:"created_at"`
 	LastMessage     *Message   `json:"last_message,omitempty"`
 	LastReadMessage *Message   `json:"last_read_message,omitempty"`
+	UnreadCount     int        `json:"unread_count"`
 }

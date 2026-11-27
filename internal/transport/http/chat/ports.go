@@ -23,6 +23,7 @@ type MessageApp interface {
 	GetChatMessagesAfter(ctx context.Context, user_id, chatID, afterID, count int) ([]*domain.MessageWithReply, error)
 	GetChatMessagesBefore(ctx context.Context, user_id, chatID, beforeID, count int) ([]*domain.MessageWithReply, error)
 	GetChatLastReadMessage(ctx context.Context, user_id, chatID int) (*domain.Message, error)
+	GetChatReadInfo(ctx context.Context, userID, chatID int) (*domain.ChatReadInfo, error)
 }
 
 type UserApp interface {

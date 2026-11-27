@@ -14,6 +14,7 @@ func (h *MessageHandler) Seen(c *fiber.Ctx) error {
 	if !ok {
 		return fiber.ErrUnauthorized
 	}
+
 	var req struct {
 		ChatID   int   `json:"chat_id"`
 		Messages []int `json:"messages"`
@@ -26,26 +27,34 @@ func (h *MessageHandler) Seen(c *fiber.Ctx) error {
 		})
 	}
 
-	validMessages, seenAt, chat, err := h.messageApp.UpdateMessagesSeenStatus(c.Context(), session.UserID, req.ChatID, req.Messages)
+	validMessages, readState, chat, err := h.messageApp.UpdateMessagesSeenStatus(c.Context(), session.UserID, req.ChatID, req.Messages)
 	if appErr, ok := err.(*domain.AppError); ok {
 		return c.Status(appErr.Status).JSON(fiber.Map{
 			"error":   appErr.Code,
 			"message": appErr.Msg,
 		})
 	}
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "internal_error",
+			"message": "internal error",
+		})
+	}
 
 	outMsg := struct {
-		Type     string    `json:"type"`
-		UserID   string    `json:"user_id"`
-		ChatID   int       `json:"chat_id"`
-		SeenAt   time.Time `json:"seen_at"`
-		Messages []int     `json:"messages"`
+		Type              string    `json:"type"`
+		UserID            string    `json:"user_id"`
+		ChatID            int       `json:"chat_id"`
+		SeenAt            time.Time `json:"seen_at"`
+		LastReadMessageID int       `json:"last_read_message_id"`
+		Messages          []int     `json:"messages"`
 	}{
-		Type:     "message.seen",
-		UserID:   session.PublicID,
-		ChatID:   req.ChatID,
-		SeenAt:   *seenAt,
-		Messages: *validMessages,
+		Type:              "message.seen",
+		UserID:            session.PublicID,
+		ChatID:            req.ChatID,
+		SeenAt:            readState.LastReadAt,
+		LastReadMessageID: readState.LastReadMessageID,
+		Messages:          validMessages,
 	}
 
 	b, err := json.Marshal(outMsg)
@@ -56,25 +65,10 @@ func (h *MessageHandler) Seen(c *fiber.Ctx) error {
 		})
 	}
 
-	switch chat.Type {
-	case "private":
-		if other := h.chatApp.GetOtherMember(chat, session.UserID); other != nil {
-			h.wsHub.SendToUser(other.ID, b)
-		}
-		h.wsHub.SendToUser(session.UserID, b)
-	case "group":
-		members, err := h.chatApp.GetGroupMembers(c.Context(), chat.ID)
-		if appErr, ok := err.(*domain.AppError); ok {
-			return c.Status(appErr.Status).JSON(fiber.Map{
-				"error":   appErr.Code,
-				"message": appErr.Msg,
-			})
-		}
-		for i := range members {
-			member := members[i]
-			h.wsHub.SendToUser(member.MemberID, b)
-		}
+	if other := h.chatApp.GetOtherMember(chat, session.UserID); other != nil {
+		h.wsHub.SendToUser(other.ID, b)
 	}
+	h.wsHub.SendToUser(session.UserID, b)
 
 	return c.JSON(outMsg)
 }

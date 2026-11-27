@@ -17,11 +17,26 @@ func (c *ChatApp) GetChatsByUserID(user_id int) ([]*domain.ChatWithLastMessage, 
 	}
 
 	for chat := range chats {
-		lastReadMessage, err := c.messages.GetChatLastReadMessage(chats[chat].ID)
-		if err != nil {
+		if chats[chat].Type != "private" {
 			continue
 		}
-		chats[chat].LastReadMessage = lastReadMessage
+
+		readInfo, err := c.messages.GetChatReadInfo(chats[chat].ID, user_id)
+		if err != nil {
+			logger.LogError(err.Error(), "chat-app")
+			continue
+		}
+
+		chats[chat].UnreadCount = readInfo.UnreadCount
+
+		if readInfo.LastReadMessageID != nil {
+			lastReadMessage, err := c.messages.GetByID(*readInfo.LastReadMessageID)
+			if err != nil {
+				logger.LogError(err.Error(), "chat-app")
+				continue
+			}
+			chats[chat].LastReadMessage = lastReadMessage
+		}
 	}
 
 	return chats, nil

@@ -9,8 +9,10 @@ import (
 
 type MessageRepo interface {
 	Create(message *domain.Message) (*domain.Message, bool, error)
-	UpdateMessagesSeenStatus(messages []int, seenTime time.Time) error
-	GetChatLastReadMessage(chatID int) (*domain.Message, error)
+	MarkChatRead(chatID, userID, lastReadMessageID int, readAt time.Time) (*domain.ChatReadState, error)
+	GetChatReadInfo(chatID, userID int) (*domain.ChatReadInfo, error)
+	FilterMessageIDsByChat(chatID, userID int, ids []int) ([]int, error)
+	GetChatLastReadMessage(chatID, userID int) (*domain.Message, error)
 	GetChatMessagesAfter(chatID, afterID, count int) ([]*domain.Message, error)
 	GetChatLatestMessages(chatID, count int) ([]*domain.Message, error)
 	GetChatMessagesBefore(chatID, beforeID, count int) ([]*domain.Message, error)
