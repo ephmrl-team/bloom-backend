@@ -107,6 +107,7 @@ func (h *ChatHandler) GetChatsByUserID(c *fiber.Ctx) error {
 
 			responseChats = append(responseChats, fiber.Map{
 				"id":                chat.ID,
+				"type":              chat.Type,
 				"members":           chat.Members,
 				"handshake":         chat.Handshake,
 				"last_message":      chat.LastMessage,

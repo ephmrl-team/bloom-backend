@@ -114,6 +114,7 @@ func (h *ChatHandler) GetChatByID(c *fiber.Ctx) error {
 
 	return c.JSON(fiber.Map{
 		"id":           chat.ID,
+		"type":         chat.Type,
 		"members":      chat.Members,
 		"handshake":    chat.Handshake,
 		"read_state":   readState,
