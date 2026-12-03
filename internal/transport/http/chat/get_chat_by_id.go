@@ -1,6 +1,8 @@
 package chat
 
 import (
+	"time"
+
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/gofiber/fiber/v2"
 )
@@ -100,11 +102,23 @@ func (h *ChatHandler) GetChatByID(c *fiber.Ctx) error {
 		"last_read_at":         readInfo.LastReadAt,
 	}
 
+	other := h.chatApp.GetOtherMember(chat, session.UserID)
+
+	online := false
+	var lastSeenAt *time.Time
+
+	if other != nil {
+		online = h.wsHub.IsInChat(other.ID, chat.ID)
+		lastSeenAt, _ = h.presenceApp.GetLastSeen(other.ID)
+	}
+
 	return c.JSON(fiber.Map{
-		"id":         chat.ID,
-		"members":    chat.Members,
-		"handshake":  chat.Handshake,
-		"read_state": readState,
-		"created_at": chat.CreatedAt,
+		"id":           chat.ID,
+		"members":      chat.Members,
+		"handshake":    chat.Handshake,
+		"read_state":   readState,
+		"online":       online,
+		"last_seen_at": lastSeenAt,
+		"created_at":   chat.CreatedAt,
 	})
 }

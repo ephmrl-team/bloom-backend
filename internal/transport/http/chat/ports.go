@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 )
@@ -24,6 +25,11 @@ type MessageApp interface {
 	GetChatMessagesBefore(ctx context.Context, user_id, chatID, beforeID, count int) ([]*domain.MessageWithReply, error)
 	GetChatLastReadMessage(ctx context.Context, user_id, chatID int) (*domain.Message, error)
 	GetChatReadInfo(ctx context.Context, userID, chatID int) (*domain.ChatReadInfo, error)
+}
+
+type PresenceApp interface {
+	GetLastSeen(userID int) (*time.Time, error)
+	GetLastSeenMany(userIDs []int) (map[int]*time.Time, error)
 }
 
 type UserApp interface {

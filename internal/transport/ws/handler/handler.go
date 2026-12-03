@@ -1,9 +1,12 @@
 package handler
 
 import (
+	"context"
+	"encoding/json"
 	"strconv"
 	"time"
 
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/ephmrl-team/bloom-backend/internal/transport/ws/events"
 	"github.com/ephmrl-team/bloom-backend/internal/transport/ws/types"
 	"github.com/gofiber/websocket/v2"
@@ -27,9 +30,13 @@ func HandleWS(hub *types.Hub) func(c *websocket.Conn) {
 		client := types.NewClient(hub, c, session.UserID)
 
 		hub.RegisterUser(session.UserID, client)
+		_ = hub.Presence.Touch(session.UserID)
 		go client.WritePump()
 
 		defer func() {
+			if chatID, offline := hub.CloseActiveChat(client); offline {
+				notifyChatPresenceByID(hub, session.UserID, session.PublicID, chatID, false)
+			}
 			hub.UnregisterUser(session.UserID, client)
 			hub.LeaveAllRooms(client)
 			client.Close()
@@ -45,14 +52,62 @@ func HandleWS(hub *types.Hub) func(c *websocket.Conn) {
 		c.SetReadDeadline(time.Now().Add(pongWait))
 		c.SetPongHandler(func(string) error {
 			c.SetReadDeadline(time.Now().Add(pongWait))
+			_ = hub.Presence.Touch(session.UserID)
 			return nil
 		})
 
 		for {
-			_, _, err := c.ReadMessage()
+			_, message, err := c.ReadMessage()
 			if err != nil {
 				break
 			}
+
+			var chatPresence domain.SocketChatPresence
+			if err := json.Unmarshal(message, &chatPresence); err != nil {
+				continue
+			}
+
+			switch chatPresence.Type {
+			case "chat.open":
+				handleChatOpen(hub, session, client, chatPresence.ChatID)
+			case "chat.close":
+				handleChatClose(hub, session, client, chatPresence.ChatID)
+			}
 		}
+	}
+}
+
+func handleChatOpen(hub *types.Hub, session *domain.Session, client *types.Client, chatID int) {
+	if chatID <= 0 {
+		return
+	}
+
+	chat, err := hub.Chats.GetChatByID(context.Background(), session.UserID, chatID)
+	if err != nil {
+		events.SendError(client, "chat not found")
+		return
+	}
+
+	if chat.Type != "private" {
+		return
+	}
+
+	closedChatID, opened := hub.OpenChat(client, chatID)
+	if closedChatID != 0 {
+		notifyChatPresenceByID(hub, session.UserID, session.PublicID, closedChatID, false)
+	}
+	if opened {
+		notifyChatPresence(hub, chat, session.UserID, session.PublicID, true)
+	}
+}
+
+func handleChatClose(hub *types.Hub, session *domain.Session, client *types.Client, chatID int) {
+	if chatID <= 0 {
+		return
+	}
+
+	closedChatID, offline := hub.CloseChat(client, chatID)
+	if offline {
+		notifyChatPresenceByID(hub, session.UserID, session.PublicID, closedChatID, false)
 	}
 }

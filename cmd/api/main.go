@@ -13,6 +13,7 @@ import (
 	exchangeapp "github.com/ephmrl-team/bloom-backend/internal/app/exchange"
 	keysapp "github.com/ephmrl-team/bloom-backend/internal/app/keys"
 	messageapp "github.com/ephmrl-team/bloom-backend/internal/app/message"
+	presenceapp "github.com/ephmrl-team/bloom-backend/internal/app/presence"
 	sessionapp "github.com/ephmrl-team/bloom-backend/internal/app/session"
 	userapp "github.com/ephmrl-team/bloom-backend/internal/app/user"
 	authservice "github.com/ephmrl-team/bloom-backend/internal/auth"
@@ -77,13 +78,14 @@ func main() {
 	userApp := userapp.NewUserApp(userRepo)
 	chatApp := chatapp.NewChatApp(chatRepo, groupMemberRepo, messageRepo)
 	messageApp := messageapp.NewMessageApp(messageRepo, groupMemberRepo, chatApp)
+	presenceApp := presenceapp.NewPresenceApp(rdb)
 
-	hub := types.NewHub(sessionApp, chatApp)
+	hub := types.NewHub(sessionApp, chatApp, presenceApp)
 
 	authHandler := authhandler.NewAuthHandler(authApp)
 	exchangeHandler := exchangehandler.NewExchangeHandler(exchangeApp)
 	userHandler := userhandler.NewUserHandler(userApp)
-	chatHandler := chathandler.NewChatHandler(chatApp, userApp, messageApp, hub)
+	chatHandler := chathandler.NewChatHandler(chatApp, userApp, messageApp, presenceApp, hub)
 	messageHandler := messagehandler.NewMessageHandler(chatApp, messageApp, hub)
 	sessionHandler := sessionhandler.NewSessionHandler(sessionApp, chatRepo)
 	keysHandler := keyshandler.NewKeysHandler(keysApp)
@@ -139,6 +141,7 @@ func main() {
 
 	chatGroup.Post("/create", authMiddleware.Handle(), chatHandler.CreateChat)
 	chatGroup.Get("/:id", authMiddleware.Handle(), chatHandler.GetChatByID)
+	chatGroup.Get("/:id/presence", authMiddleware.Handle(), chatHandler.GetChatPresence)
 	chatGroup.Get("/:id/read", authMiddleware.Handle(), chatHandler.GetChatLastReadMessage)
 	chatGroup.Get("/:c_id/messages/after/:m_id", authMiddleware.Handle(), chatHandler.GetChatMessagesAfter)
 	chatGroup.Get("/:c_id/messages/before/:m_id", authMiddleware.Handle(), chatHandler.GetChatMessagesBefore)

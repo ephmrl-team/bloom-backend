@@ -5,6 +5,7 @@ import (
 	"time"
 
 	ChatApp "github.com/ephmrl-team/bloom-backend/internal/app/chat"
+	PresenceApp "github.com/ephmrl-team/bloom-backend/internal/app/presence"
 	SessionApp "github.com/ephmrl-team/bloom-backend/internal/app/session"
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 	"github.com/gofiber/websocket/v2"
@@ -17,13 +18,14 @@ const (
 )
 
 type Client struct {
-	Hub    *Hub
-	Conn   *websocket.Conn
-	Rooms  map[string]bool
-	UserID int
-	Send   chan []byte
-	Done   chan struct{}
-	once   sync.Once
+	Hub          *Hub
+	Conn         *websocket.Conn
+	Rooms        map[string]bool
+	UserID       int
+	ActiveChatID int
+	Send         chan []byte
+	Done         chan struct{}
+	once         sync.Once
 }
 
 func NewClient(hub *Hub, conn *websocket.Conn, userID int) *Client {
@@ -80,16 +82,20 @@ type Hub struct {
 	mu              sync.RWMutex
 	Clients         map[string]map[*Client]bool
 	ClientsByUserID map[int]map[*Client]bool
+	ActiveChats     map[int]map[int]int
 	SessionApp      *SessionApp.SessionApp
 	Chats           *ChatApp.ChatApp
+	Presence        *PresenceApp.PresenceApp
 }
 
-func NewHub(sessionApp *SessionApp.SessionApp, chats *ChatApp.ChatApp) *Hub {
+func NewHub(sessionApp *SessionApp.SessionApp, chats *ChatApp.ChatApp, presence *PresenceApp.PresenceApp) *Hub {
 	return &Hub{
 		SessionApp:      sessionApp,
 		Clients:         make(map[string]map[*Client]bool),
 		ClientsByUserID: make(map[int]map[*Client]bool),
+		ActiveChats:     make(map[int]map[int]int),
 		Chats:           chats,
+		Presence:        presence,
 	}
 }
 
@@ -157,6 +163,97 @@ func (h *Hub) UnregisterUser(userID int, client *Client) {
 		}
 	}
 	metrics.ActiveWebsocketConnections.Dec()
+}
+
+func (h *Hub) OpenChat(client *Client, chatID int) (int, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if client.ActiveChatID == chatID {
+		return 0, false
+	}
+
+	closedChatID := 0
+	if client.ActiveChatID != 0 {
+		if h.removeActiveChatLocked(client.UserID, client.ActiveChatID) {
+			closedChatID = client.ActiveChatID
+		}
+	}
+
+	client.ActiveChatID = chatID
+
+	if h.ActiveChats[client.UserID] == nil {
+		h.ActiveChats[client.UserID] = make(map[int]int)
+	}
+	h.ActiveChats[client.UserID][chatID]++
+
+	return closedChatID, h.ActiveChats[client.UserID][chatID] == 1
+}
+
+func (h *Hub) CloseChat(client *Client, chatID int) (int, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if client.ActiveChatID != chatID {
+		return 0, false
+	}
+
+	client.ActiveChatID = 0
+
+	if h.removeActiveChatLocked(client.UserID, chatID) {
+		return chatID, true
+	}
+
+	return 0, false
+}
+
+func (h *Hub) CloseActiveChat(client *Client) (int, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	chatID := client.ActiveChatID
+	if chatID == 0 {
+		return 0, false
+	}
+
+	client.ActiveChatID = 0
+
+	if h.removeActiveChatLocked(client.UserID, chatID) {
+		return chatID, true
+	}
+
+	return 0, false
+}
+
+func (h *Hub) removeActiveChatLocked(userID int, chatID int) bool {
+	chats, ok := h.ActiveChats[userID]
+	if !ok {
+		return false
+	}
+
+	count, ok := chats[chatID]
+	if !ok {
+		return false
+	}
+
+	if count <= 1 {
+		delete(chats, chatID)
+		if len(chats) == 0 {
+			delete(h.ActiveChats, userID)
+		}
+		return true
+	}
+
+	chats[chatID] = count - 1
+
+	return false
+}
+
+func (h *Hub) IsInChat(userID int, chatID int) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+
+	return h.ActiveChats[userID][chatID] > 0
 }
 
 func (h *Hub) SendToUser(userID int, message []byte) {

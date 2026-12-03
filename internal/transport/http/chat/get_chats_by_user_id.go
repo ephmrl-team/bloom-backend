@@ -1,6 +1,8 @@
 package chat
 
 import (
+	"time"
+
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/gofiber/fiber/v2"
 )
@@ -59,6 +61,26 @@ func (h *ChatHandler) GetChatsByUserID(c *fiber.Ctx) error {
 		usersMap[user.ID] = &user
 	}
 
+	var otherIDs []int
+
+	for i := range chats {
+		if chats[i].Type != "private" {
+			continue
+		}
+
+		for j := range chats[i].Members {
+			if chats[i].Members[j].ID != session.UserID {
+				otherIDs = append(otherIDs, chats[i].Members[j].ID)
+				break
+			}
+		}
+	}
+
+	lastSeen, err := h.presenceApp.GetLastSeenMany(otherIDs)
+	if err != nil {
+		lastSeen = nil
+	}
+
 	responseChats := make([]fiber.Map, 0, len(chats))
 
 	for i := range chats {
@@ -66,6 +88,23 @@ func (h *ChatHandler) GetChatsByUserID(c *fiber.Ctx) error {
 
 		switch chat.Type {
 		case "private":
+			var other *domain.User
+
+			for j := range chat.Members {
+				if chat.Members[j].ID != session.UserID {
+					other = &chat.Members[j]
+					break
+				}
+			}
+
+			online := false
+			var lastSeenAt *time.Time
+
+			if other != nil {
+				online = h.wsHub.IsInChat(other.ID, chat.ID)
+				lastSeenAt = lastSeen[other.ID]
+			}
+
 			responseChats = append(responseChats, fiber.Map{
 				"id":                chat.ID,
 				"members":           chat.Members,
@@ -73,6 +112,8 @@ func (h *ChatHandler) GetChatsByUserID(c *fiber.Ctx) error {
 				"last_message":      chat.LastMessage,
 				"last_read_message": chat.LastReadMessage,
 				"unread_count":      chat.UnreadCount,
+				"online":            online,
+				"last_seen_at":      lastSeenAt,
 				"created_at":        chat.CreatedAt,
 			})
 		case "group":
