@@ -62,16 +62,20 @@ func HandleWS(hub *types.Hub) func(c *websocket.Conn) {
 				break
 			}
 
-			var chatPresence domain.SocketChatPresence
-			if err := json.Unmarshal(message, &chatPresence); err != nil {
+			var chatEvent domain.SocketChatEvent
+			if err := json.Unmarshal(message, &chatEvent); err != nil {
 				continue
 			}
 
-			switch chatPresence.Type {
+			switch chatEvent.Type {
 			case "chat.open":
-				handleChatOpen(hub, session, client, chatPresence.ChatID)
+				handleChatOpen(hub, session, client, chatEvent.ChatID)
 			case "chat.close":
-				handleChatClose(hub, session, client, chatPresence.ChatID)
+				handleChatClose(hub, session, client, chatEvent.ChatID)
+			case "typing.start":
+				handleTyping(hub, session, chatEvent.ChatID, true)
+			case "typing.stop":
+				handleTyping(hub, session, chatEvent.ChatID, false)
 			}
 		}
 	}
