@@ -9,10 +9,10 @@ import (
 
 func (r *MessageRepo) Create(message *domain.Message) (*domain.Message, bool, error) {
 	query := `INSERT INTO messages
-		(version, ciphertext, nonce, salt, chat_id, author_id, reply_to, client_message_id)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+		(version, ciphertext, nonce, salt, chat_id, author_id, reply_to, thread_root_id, client_message_id)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
 		ON CONFLICT (chat_id, client_message_id) DO NOTHING
-		RETURNING id, version, ciphertext, nonce, salt, chat_id, author_id, reply_to, client_message_id`
+		RETURNING id, version, ciphertext, nonce, salt, chat_id, author_id, reply_to, thread_root_id, client_message_id`
 
 	created := domain.Message{}
 
@@ -25,6 +25,7 @@ func (r *MessageRepo) Create(message *domain.Message) (*domain.Message, bool, er
 		message.ChatID,
 		nullInt(message.AuthorID),
 		nullInt(message.ReplyTo),
+		nullInt(message.ThreadRootID),
 		nullString(message.ClientMessageID),
 	).Scan(
 		&created.ID,
@@ -35,6 +36,7 @@ func (r *MessageRepo) Create(message *domain.Message) (*domain.Message, bool, er
 		&created.ChatID,
 		&created.AuthorID,
 		&created.ReplyTo,
+		&created.ThreadRootID,
 		&created.ClientMessageID,
 	)
 	if err == nil {
@@ -53,7 +55,7 @@ func (r *MessageRepo) Create(message *domain.Message) (*domain.Message, bool, er
 }
 
 func (r *MessageRepo) getByChatAndClientMessageID(chatID int, clientMessageID *string) (*domain.Message, error) {
-	query := `SELECT id, version, ciphertext, nonce, salt, chat_id, author_id, reply_to, client_message_id
+	query := `SELECT id, version, ciphertext, nonce, salt, chat_id, author_id, reply_to, thread_root_id, client_message_id
 		FROM messages
 		WHERE chat_id = $1 AND client_message_id = $2`
 
@@ -72,6 +74,7 @@ func (r *MessageRepo) getByChatAndClientMessageID(chatID int, clientMessageID *s
 		&existing.ChatID,
 		&existing.AuthorID,
 		&existing.ReplyTo,
+		&existing.ThreadRootID,
 		&existing.ClientMessageID,
 	)
 	if err != nil {

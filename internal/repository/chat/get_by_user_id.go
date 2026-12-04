@@ -81,13 +81,13 @@ func (r *ChatRepo) GetByUserID(userID int) ([]*domain.ChatWithLastMessage, error
 
 		var msg domain.Message
 		err = r.db.QueryRow(`
-			SELECT id, version, ciphertext, nonce, salt, chat_id, reply_to
+			SELECT id, version, ciphertext, nonce, salt, chat_id, reply_to, thread_root_id
 			FROM messages
 			WHERE chat_id = $1
 			ORDER BY id DESC
 			LIMIT 1
 		`, chat.ID).Scan(
-			&msg.ID, &msg.Version, &msg.Ciphertext, &msg.Nonce, &msg.Salt, &msg.ChatID, &msg.ReplyTo,
+			&msg.ID, &msg.Version, &msg.Ciphertext, &msg.Nonce, &msg.Salt, &msg.ChatID, &msg.ReplyTo, &msg.ThreadRootID,
 		)
 
 		if err == nil {

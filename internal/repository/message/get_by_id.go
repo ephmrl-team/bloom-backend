@@ -17,7 +17,8 @@ func (r *MessageRepo) GetByID(id int) (*domain.Message, error) {
 		nonce,
 		salt,
 		chat_id,
-		reply_to
+		reply_to,
+		thread_root_id
 	FROM messages WHERE id = $1`
 
 	start := time.Now()

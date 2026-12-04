@@ -18,7 +18,8 @@ func (r *MessageRepo) GetChatMessagesAfter(chatID, afterID, count int) ([]*domai
 		nonce,
 		salt,
 		chat_id,
-		reply_to
+		reply_to,
+		thread_root_id
 	FROM messages
 	WHERE chat_id = $1 AND id > $2
 	ORDER BY id ASC
@@ -45,6 +46,7 @@ func (r *MessageRepo) GetChatMessagesAfter(chatID, afterID, count int) ([]*domai
 			&message.Salt,
 			&message.ChatID,
 			&message.ReplyTo,
+			&message.ThreadRootID,
 		)
 		if err != nil {
 			return nil, err

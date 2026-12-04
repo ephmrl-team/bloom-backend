@@ -17,7 +17,8 @@ func (r *MessageRepo) GetChatLastReadMessage(chatID, userID int) (*domain.Messag
 		m.nonce,
 		m.salt,
 		m.chat_id,
-		m.reply_to
+		m.reply_to,
+		m.thread_root_id
 	FROM chat_read_state s
 	JOIN messages m ON m.id = s.last_read_message_id
 	WHERE s.chat_id = $1 AND s.user_id = $2`
