@@ -28,16 +28,5 @@ func (m *MessageApp) GetMessageByID(ctx context.Context, user_id, id int) (*doma
 		return nil, chaterr
 	}
 
-	result := &domain.MessageWithReply{
-		Message: *message,
-	}
-
-	if message.ReplyTo != nil {
-		replyToMessage, err := m.messages.GetByID(*message.ReplyTo)
-		if err == nil && replyToMessage != nil && replyToMessage.ChatID == message.ChatID {
-			result.ReplyToMessage = replyToMessage
-		}
-	}
-
-	return result, nil
+	return m.buildMessagesWithReply(message.ChatID, []*domain.Message{message})[0], nil
 }

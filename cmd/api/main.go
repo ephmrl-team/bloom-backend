@@ -145,6 +145,8 @@ func main() {
 	chatGroup.Get("/:id/read", authMiddleware.Handle(), chatHandler.GetChatLastReadMessage)
 	chatGroup.Get("/:c_id/messages/after/:m_id", authMiddleware.Handle(), chatHandler.GetChatMessagesAfter)
 	chatGroup.Get("/:c_id/messages/before/:m_id", authMiddleware.Handle(), chatHandler.GetChatMessagesBefore)
+	chatGroup.Get("/:c_id/messages/:m_id/thread/before/:before_id", authMiddleware.Handle(), chatHandler.GetThreadMessagesBefore)
+	chatGroup.Get("/:c_id/messages/:m_id/thread/after/:after_id", authMiddleware.Handle(), chatHandler.GetThreadMessagesAfter)
 	chatGroup.Post("/:c_id/members", authMiddleware.Handle(), chatHandler.InviteUsersToGroup)
 
 	fiberApp.Get("/chats", authMiddleware.Handle(), chatHandler.GetChatsByUserID)

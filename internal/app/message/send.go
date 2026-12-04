@@ -16,12 +16,19 @@ func (m *MessageApp) Send(ctx context.Context, user_id int, message *domain.Sock
 	}
 
 	var replyTo *domain.Message
+	var threadRootID *int
 	if message.ReplyTo != 0 {
 		reply_to_message, err := m.messages.GetByID(message.ReplyTo)
 		if err != nil || reply_to_message == nil || reply_to_message.ChatID != chat.ID {
 			return nil, nil, false, domain.NotFound("reply to message not found")
 		}
 		replyTo = reply_to_message
+
+		if reply_to_message.ThreadRootID != nil {
+			threadRootID = reply_to_message.ThreadRootID
+		} else {
+			threadRootID = pointer.Intptr(reply_to_message.ID)
+		}
 	}
 
 	newMessage, replayed, err := m.messages.Create(&domain.Message{
@@ -32,6 +39,7 @@ func (m *MessageApp) Send(ctx context.Context, user_id int, message *domain.Sock
 		ChatID:          message.ChatID,
 		AuthorID:        pointer.Intptr(user_id),
 		ReplyTo:         pointer.Intptr(message.ReplyTo),
+		ThreadRootID:    threadRootID,
 		ClientMessageID: pointer.Strptr(message.ClientMessageID),
 	})
 	if err != nil {
@@ -48,6 +56,15 @@ func (m *MessageApp) Send(ctx context.Context, user_id int, message *domain.Sock
 	createdMessage := &domain.MessageWithReply{
 		Message:        *newMessage,
 		ReplyToMessage: replyTo,
+	}
+
+	if newMessage.ThreadRootID != nil {
+		threads, err := m.messages.GetThreadInfo(chat.ID, []int{*newMessage.ThreadRootID})
+		if err != nil {
+			logger.LogError(err.Error(), "message-app")
+		} else {
+			createdMessage.Thread = threads[*newMessage.ThreadRootID]
+		}
 	}
 
 	return createdMessage, chat, replayed, nil

@@ -19,21 +19,5 @@ func (m *MessageApp) GetChatMessagesBefore(ctx context.Context, user_id, chatID,
 		return nil, domain.Failed("failed to get messages")
 	}
 
-	result := make([]*domain.MessageWithReply, len(messages))
-	for i, msg := range messages {
-		messageWithReply := &domain.MessageWithReply{
-			Message: *msg,
-		}
-
-		if msg.ReplyTo != nil {
-			replyToMessage, err := m.messages.GetByID(*msg.ReplyTo)
-			if err == nil && replyToMessage != nil && replyToMessage.ChatID == msg.ChatID {
-				messageWithReply.ReplyToMessage = replyToMessage
-			}
-		}
-
-		result[i] = messageWithReply
-	}
-
-	return result, nil
+	return m.buildMessagesWithReply(chat.ID, messages), nil
 }
