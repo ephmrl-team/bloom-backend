@@ -141,7 +141,7 @@ func (h *MessageHandler) Send(c *fiber.Ctx) error {
 	if h.pushApp != nil && len(recipientIDs) > 0 {
 		targets := make([]int, 0, len(recipientIDs))
 		for _, recipientID := range recipientIDs {
-			if recipientID == sessionUser.ID || h.wsHub.IsInChat(recipientID, chat.ID) {
+			if recipientID == sessionUser.ID {
 				continue
 			}
 			targets = append(targets, recipientID)
