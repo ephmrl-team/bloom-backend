@@ -9,6 +9,8 @@ services:
       - "${API_PORT}:8080"
     env_file:
       - .env
+    volumes:
+      - ../secrets:/app/secrets:ro
     networks:
       - app_net
 
