@@ -279,22 +279,6 @@ func (h *Hub) IsSessionOnline(sessionID int) bool {
 	return len(h.ClientsBySessionID[sessionID]) > 0
 }
 
-func (h *Hub) OnlineSessionIDs(userIDs []int) map[int]bool {
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-
-	sessions := make(map[int]bool)
-	for _, userID := range userIDs {
-		for client := range h.ClientsByUserID[userID] {
-			if client.SessionID != 0 {
-				sessions[client.SessionID] = true
-			}
-		}
-	}
-
-	return sessions
-}
-
 func (h *Hub) SendToUser(userID int, message []byte) {
 	h.mu.RLock()
 	clients, ok := h.ClientsByUserID[userID]

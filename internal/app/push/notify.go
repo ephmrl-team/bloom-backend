@@ -8,7 +8,7 @@ import (
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
 )
 
-func (p *PushApp) NotifyNewMessage(ctx context.Context, recipientIDs []int, chatID int, senderName string, onlineSessions map[int]bool) error {
+func (p *PushApp) NotifyNewMessage(ctx context.Context, recipientIDs []int, chatID int, senderName string) error {
 	if p.sender == nil || len(recipientIDs) == 0 {
 		return nil
 	}
@@ -32,10 +32,6 @@ func (p *PushApp) NotifyNewMessage(ctx context.Context, recipientIDs []int, chat
 	collapseID := fmt.Sprintf("chat-%d", chatID)
 
 	for _, device := range devices {
-		if device.SessionID != nil && onlineSessions[*device.SessionID] {
-			continue
-		}
-
 		if err := p.sender.Send(ctx, device, payload, collapseID); err != nil {
 			logger.LogError(err.Error(), "push-app")
 			if p.sender.IsUnregistered(err) {

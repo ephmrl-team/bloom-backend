@@ -153,9 +153,8 @@ func (h *MessageHandler) Send(c *fiber.Ctx) error {
 		}
 
 		if len(targets) > 0 {
-			onlineSessions := h.wsHub.OnlineSessionIDs(targets)
 			go func() {
-				if err := h.pushApp.NotifyNewMessage(context.Background(), targets, chat.ID, senderName, onlineSessions); err != nil {
+				if err := h.pushApp.NotifyNewMessage(context.Background(), targets, chat.ID, senderName); err != nil {
 					logger.LogError(err.Error(), "message-handler")
 				}
 			}()
