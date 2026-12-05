@@ -37,6 +37,14 @@ type Config struct {
 		GeneralRequestsPerMinute int  `mapstructure:"general_requests_per_minute"`
 		WindowMinutes            int  `mapstructure:"window_minutes"`
 	} `mapstructure:"rate_limit"`
+	Push struct {
+		Enabled     bool   `mapstructure:"enabled"`
+		KeyID       string `mapstructure:"key_id"`
+		TeamID      string `mapstructure:"team_id"`
+		KeyPath     string `mapstructure:"key_path"`
+		Topic       string `mapstructure:"topic"`
+		Environment string `mapstructure:"environment"`
+	} `mapstructure:"push"`
 }
 
 func LoadConfig(path string) *Config {

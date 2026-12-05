@@ -16,3 +16,7 @@ type MessageApp interface {
 	GetMessageByID(ctx context.Context, user_id, id int) (*domain.MessageWithReply, error)
 	UpdateMessagesSeenStatus(ctx context.Context, userID, chatID int, messageIDs []int) ([]int, *domain.ChatReadState, *domain.Chat, error)
 }
+
+type PushApp interface {
+	NotifyNewMessage(ctx context.Context, recipientIDs []int, chatID int) error
+}

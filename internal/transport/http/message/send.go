@@ -1,11 +1,13 @@
 package message
 
 import (
+	"context"
 	"encoding/json"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/crypto"
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/crypto/validations"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
@@ -109,9 +111,12 @@ func (h *MessageHandler) Send(c *fiber.Ctx) error {
 		})
 	}
 
+	recipientIDs := make([]int, 0)
+
 	switch chat.Type {
 	case "private":
 		if other := h.chatApp.GetOtherMember(chat, sessionUser.ID); other != nil {
+			recipientIDs = append(recipientIDs, other.ID)
 			h.wsHub.SendToUser(other.ID, b)
 		}
 		h.wsHub.SendToUser(sessionUser.ID, b)
@@ -125,7 +130,29 @@ func (h *MessageHandler) Send(c *fiber.Ctx) error {
 		}
 		for i := range members {
 			member := members[i]
+			if member.MemberID == sessionUser.ID {
+				continue
+			}
+			recipientIDs = append(recipientIDs, member.MemberID)
 			h.wsHub.SendToUser(member.MemberID, b)
+		}
+	}
+
+	if h.pushApp != nil && len(recipientIDs) > 0 {
+		targets := make([]int, 0, len(recipientIDs))
+		for _, recipientID := range recipientIDs {
+			if recipientID == sessionUser.ID || h.wsHub.IsInChat(recipientID, chat.ID) {
+				continue
+			}
+			targets = append(targets, recipientID)
+		}
+
+		if len(targets) > 0 {
+			go func() {
+				if err := h.pushApp.NotifyNewMessage(context.Background(), targets, chat.ID); err != nil {
+					logger.LogError(err.Error(), "message-handler")
+				}
+			}()
 		}
 	}
 

@@ -38,3 +38,6 @@ logs/*
 docker/.env
 test.go
 backend_token.txt
+
+secrets/
+*.p8

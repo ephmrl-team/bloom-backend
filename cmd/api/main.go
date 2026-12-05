@@ -14,11 +14,13 @@ import (
 	keysapp "github.com/ephmrl-team/bloom-backend/internal/app/keys"
 	messageapp "github.com/ephmrl-team/bloom-backend/internal/app/message"
 	presenceapp "github.com/ephmrl-team/bloom-backend/internal/app/presence"
+	pushapp "github.com/ephmrl-team/bloom-backend/internal/app/push"
 	sessionapp "github.com/ephmrl-team/bloom-backend/internal/app/session"
 	userapp "github.com/ephmrl-team/bloom-backend/internal/app/user"
 	authservice "github.com/ephmrl-team/bloom-backend/internal/auth"
 	"github.com/ephmrl-team/bloom-backend/internal/config"
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/apns"
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
 	"github.com/ephmrl-team/bloom-backend/internal/redis"
 	"github.com/ephmrl-team/bloom-backend/internal/repository"
@@ -26,6 +28,7 @@ import (
 	groupmemberrepo "github.com/ephmrl-team/bloom-backend/internal/repository/group_member"
 	keysrepo "github.com/ephmrl-team/bloom-backend/internal/repository/keys"
 	messagerepo "github.com/ephmrl-team/bloom-backend/internal/repository/message"
+	pushdevicerepo "github.com/ephmrl-team/bloom-backend/internal/repository/push_device"
 	sessionrepo "github.com/ephmrl-team/bloom-backend/internal/repository/session"
 	userrepo "github.com/ephmrl-team/bloom-backend/internal/repository/user"
 	authhandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/auth"
@@ -34,6 +37,7 @@ import (
 	keyshandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/keys"
 	messagehandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/message"
 	"github.com/ephmrl-team/bloom-backend/internal/transport/http/middleware"
+	pushhandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/push"
 	sessionhandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/session"
 	userhandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/user"
 	"github.com/ephmrl-team/bloom-backend/internal/transport/ws/handler"
@@ -68,6 +72,7 @@ func main() {
 	groupMemberRepo := groupmemberrepo.NewGroupMemberRepo(db)
 	sessionRepo := sessionrepo.NewSessionRepo(db, userRepo)
 	keysRepo := keysrepo.NewKeysRepo(db)
+	pushDeviceRepo := pushdevicerepo.NewPushDeviceRepo(db)
 	jwtSvc := authservice.NewJWTService(cfg.JWT.Secret)
 	tokenSvc := authservice.NewTokenService(jwtSvc)
 
@@ -80,13 +85,35 @@ func main() {
 	messageApp := messageapp.NewMessageApp(messageRepo, groupMemberRepo, chatApp)
 	presenceApp := presenceapp.NewPresenceApp(rdb)
 
+	var pushSender *apns.Client
+	var pushApp *pushapp.PushApp
+	if cfg.Push.Enabled {
+		pushSender, err = apns.NewClient(
+			cfg.Push.KeyID,
+			cfg.Push.TeamID,
+			cfg.Push.KeyPath,
+			cfg.Push.Topic,
+			cfg.Push.Environment,
+		)
+		if err != nil {
+			log.Fatalf("Push error: %v", err)
+		}
+		pushApp = pushapp.NewPushApp(pushDeviceRepo, pushSender)
+	}
+
 	hub := types.NewHub(sessionApp, chatApp, presenceApp)
 
 	authHandler := authhandler.NewAuthHandler(authApp)
 	exchangeHandler := exchangehandler.NewExchangeHandler(exchangeApp)
 	userHandler := userhandler.NewUserHandler(userApp)
 	chatHandler := chathandler.NewChatHandler(chatApp, userApp, messageApp, presenceApp, hub)
-	messageHandler := messagehandler.NewMessageHandler(chatApp, messageApp, hub)
+	var pushNotifier messagehandler.PushApp
+	var pushHandler *pushhandler.PushHandler
+	if pushApp != nil {
+		pushNotifier = pushApp
+		pushHandler = pushhandler.NewPushHandler(pushApp)
+	}
+	messageHandler := messagehandler.NewMessageHandler(chatApp, messageApp, hub, pushNotifier)
 	sessionHandler := sessionhandler.NewSessionHandler(sessionApp, chatRepo)
 	keysHandler := keyshandler.NewKeysHandler(keysApp)
 
@@ -124,6 +151,7 @@ func main() {
 	chatGroup := fiberApp.Group("/chat")
 	messageGroup := fiberApp.Group("/message")
 	sessionGroup := fiberApp.Group("/session")
+	pushGroup := fiberApp.Group("/push")
 
 	authGroup.Post("/register", authHandler.Register)
 	authGroup.Get("/login/begin/:auth_lookup_id", authHandler.LoginBegin)
@@ -154,6 +182,11 @@ func main() {
 	messageGroup.Get("/:id", authMiddleware.Handle(), messageHandler.GetMessageByID)
 	messageGroup.Post("/send", authMiddleware.Handle(), messageHandler.Send)
 	messageGroup.Post("/seen", authMiddleware.Handle(), messageHandler.Seen)
+
+	if pushHandler != nil {
+		pushGroup.Post("/register", authMiddleware.Handle(), pushHandler.Register)
+		pushGroup.Post("/unregister", authMiddleware.Handle(), pushHandler.Unregister)
+	}
 
 	sessionGroup.Get("/", authMiddleware.Handle(), sessionHandler.GetSessionByToken)
 	sessionGroup.Post("/:id/delete", authMiddleware.Handle(), sessionHandler.DeleteSession)

@@ -8,12 +8,14 @@ type MessageHandler struct {
 	chatApp    ChatApp
 	messageApp MessageApp
 	wsHub      *types.Hub
+	pushApp    PushApp
 }
 
-func NewMessageHandler(chatApp ChatApp, messageApp MessageApp, wsHub *types.Hub) *MessageHandler {
+func NewMessageHandler(chatApp ChatApp, messageApp MessageApp, wsHub *types.Hub, pushApp PushApp) *MessageHandler {
 	return &MessageHandler{
 		chatApp:    chatApp,
 		messageApp: messageApp,
 		wsHub:      wsHub,
+		pushApp:    pushApp,
 	}
 }
