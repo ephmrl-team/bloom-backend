@@ -18,5 +18,5 @@ type MessageApp interface {
 }
 
 type PushApp interface {
-	NotifyNewMessage(ctx context.Context, recipientIDs []int, chatID int) error
+	NotifyNewMessage(ctx context.Context, recipientIDs []int, chatID int, senderName string) error
 }

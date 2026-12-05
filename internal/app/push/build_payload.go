@@ -4,11 +4,16 @@ import (
 	"encoding/json"
 )
 
-func buildMessagePayload(chatID int) ([]byte, error) {
+func buildMessagePayload(chatID int, senderName string) ([]byte, error) {
+	title := "Bloom"
+	if senderName != "" {
+		title = senderName
+	}
+
 	payload := map[string]any{
 		"aps": map[string]any{
 			"alert": map[string]string{
-				"title": "Bloom",
+				"title": title,
 				"body":  "You have a new message",
 			},
 			"sound": "default",

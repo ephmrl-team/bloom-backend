@@ -139,6 +139,11 @@ func (h *MessageHandler) Send(c *fiber.Ctx) error {
 	}
 
 	if h.pushApp != nil && len(recipientIDs) > 0 {
+		senderName := sessionUser.Username
+		if sessionUser.DisplayName != nil && *sessionUser.DisplayName != "" {
+			senderName = *sessionUser.DisplayName
+		}
+
 		targets := make([]int, 0, len(recipientIDs))
 		for _, recipientID := range recipientIDs {
 			if recipientID == sessionUser.ID {
@@ -149,7 +154,7 @@ func (h *MessageHandler) Send(c *fiber.Ctx) error {
 
 		if len(targets) > 0 {
 			go func() {
-				if err := h.pushApp.NotifyNewMessage(context.Background(), targets, chat.ID); err != nil {
+				if err := h.pushApp.NotifyNewMessage(context.Background(), targets, chat.ID, senderName); err != nil {
 					logger.LogError(err.Error(), "message-handler")
 				}
 			}()

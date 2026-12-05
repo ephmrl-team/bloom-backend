@@ -8,7 +8,7 @@ import (
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
 )
 
-func (p *PushApp) NotifyNewMessage(ctx context.Context, recipientIDs []int, chatID int) error {
+func (p *PushApp) NotifyNewMessage(ctx context.Context, recipientIDs []int, chatID int, senderName string) error {
 	if p.sender == nil || len(recipientIDs) == 0 {
 		return nil
 	}
@@ -23,7 +23,7 @@ func (p *PushApp) NotifyNewMessage(ctx context.Context, recipientIDs []int, chat
 		return nil
 	}
 
-	payload, err := buildMessagePayload(chatID)
+	payload, err := buildMessagePayload(chatID, senderName)
 	if err != nil {
 		logger.LogError(err.Error(), "push-app")
 		return domain.Failed("failed to build push payload")
