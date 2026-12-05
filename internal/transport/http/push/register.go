@@ -19,7 +19,12 @@ func (h *PushHandler) Register(c *fiber.Ctx) error {
 		})
 	}
 
-	if err := h.pushApp.Register(c.Context(), sessionUser.ID, &req); err != nil {
+	session, ok := c.Locals("session").(*domain.Session)
+	if !ok {
+		return fiber.ErrUnauthorized
+	}
+
+	if err := h.pushApp.Register(c.Context(), sessionUser.ID, session.ID, &req); err != nil {
 		if appErr, ok := err.(*domain.AppError); ok {
 			return c.Status(appErr.Status).JSON(fiber.Map{
 				"error":   appErr.Code,

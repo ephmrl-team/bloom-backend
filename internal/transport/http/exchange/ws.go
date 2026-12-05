@@ -40,7 +40,7 @@ func HandleExchangeWS(hub *types.Hub, rdb *redis.Client) func(c *websocket.Conn)
 			_ = rdb.Del(ctx, "exchange:session:"+roomID)
 		}
 
-		client := types.NewClient(hub, c, 0)
+		client := types.NewClient(hub, c, 0, 0)
 		go client.WritePump()
 
 		roomName := "exchange:" + roomID

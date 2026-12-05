@@ -22,20 +22,22 @@ type Client struct {
 	Conn         *websocket.Conn
 	Rooms        map[string]bool
 	UserID       int
+	SessionID    int
 	ActiveChatID int
 	Send         chan []byte
 	Done         chan struct{}
 	once         sync.Once
 }
 
-func NewClient(hub *Hub, conn *websocket.Conn, userID int) *Client {
+func NewClient(hub *Hub, conn *websocket.Conn, userID int, sessionID int) *Client {
 	return &Client{
-		Hub:    hub,
-		Conn:   conn,
-		Rooms:  make(map[string]bool),
-		UserID: userID,
-		Send:   make(chan []byte, clientSendBufferSize),
-		Done:   make(chan struct{}),
+		Hub:       hub,
+		Conn:      conn,
+		Rooms:     make(map[string]bool),
+		UserID:    userID,
+		SessionID: sessionID,
+		Send:      make(chan []byte, clientSendBufferSize),
+		Done:      make(chan struct{}),
 	}
 }
 
@@ -79,23 +81,25 @@ func (c *Client) WritePump() {
 }
 
 type Hub struct {
-	mu              sync.RWMutex
-	Clients         map[string]map[*Client]bool
-	ClientsByUserID map[int]map[*Client]bool
-	ActiveChats     map[int]map[int]int
-	SessionApp      *SessionApp.SessionApp
-	Chats           *ChatApp.ChatApp
-	Presence        *PresenceApp.PresenceApp
+	mu                 sync.RWMutex
+	Clients            map[string]map[*Client]bool
+	ClientsByUserID    map[int]map[*Client]bool
+	ClientsBySessionID map[int]map[*Client]bool
+	ActiveChats        map[int]map[int]int
+	SessionApp         *SessionApp.SessionApp
+	Chats              *ChatApp.ChatApp
+	Presence           *PresenceApp.PresenceApp
 }
 
 func NewHub(sessionApp *SessionApp.SessionApp, chats *ChatApp.ChatApp, presence *PresenceApp.PresenceApp) *Hub {
 	return &Hub{
-		SessionApp:      sessionApp,
-		Clients:         make(map[string]map[*Client]bool),
-		ClientsByUserID: make(map[int]map[*Client]bool),
-		ActiveChats:     make(map[int]map[int]int),
-		Chats:           chats,
-		Presence:        presence,
+		SessionApp:         sessionApp,
+		Clients:            make(map[string]map[*Client]bool),
+		ClientsByUserID:    make(map[int]map[*Client]bool),
+		ClientsBySessionID: make(map[int]map[*Client]bool),
+		ActiveChats:        make(map[int]map[int]int),
+		Chats:              chats,
+		Presence:           presence,
 	}
 }
 
@@ -141,7 +145,7 @@ func (h *Hub) LeaveAllRooms(client *Client) {
 	}
 }
 
-func (h *Hub) RegisterUser(userID int, client *Client) {
+func (h *Hub) RegisterUser(userID int, sessionID int, client *Client) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -149,10 +153,15 @@ func (h *Hub) RegisterUser(userID int, client *Client) {
 		h.ClientsByUserID[userID] = make(map[*Client]bool)
 	}
 	h.ClientsByUserID[userID][client] = true
+
+	if h.ClientsBySessionID[sessionID] == nil {
+		h.ClientsBySessionID[sessionID] = make(map[*Client]bool)
+	}
+	h.ClientsBySessionID[sessionID][client] = true
 	metrics.ActiveWebsocketConnections.Inc()
 }
 
-func (h *Hub) UnregisterUser(userID int, client *Client) {
+func (h *Hub) UnregisterUser(userID int, sessionID int, client *Client) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -160,6 +169,13 @@ func (h *Hub) UnregisterUser(userID int, client *Client) {
 		delete(clients, client)
 		if len(clients) == 0 {
 			delete(h.ClientsByUserID, userID)
+		}
+	}
+
+	if clients, ok := h.ClientsBySessionID[sessionID]; ok {
+		delete(clients, client)
+		if len(clients) == 0 {
+			delete(h.ClientsBySessionID, sessionID)
 		}
 	}
 	metrics.ActiveWebsocketConnections.Dec()
@@ -254,6 +270,29 @@ func (h *Hub) IsInChat(userID int, chatID int) bool {
 	defer h.mu.RUnlock()
 
 	return h.ActiveChats[userID][chatID] > 0
+}
+
+func (h *Hub) IsSessionOnline(sessionID int) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+
+	return len(h.ClientsBySessionID[sessionID]) > 0
+}
+
+func (h *Hub) OnlineSessionIDs(userIDs []int) map[int]bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+
+	sessions := make(map[int]bool)
+	for _, userID := range userIDs {
+		for client := range h.ClientsByUserID[userID] {
+			if client.SessionID != 0 {
+				sessions[client.SessionID] = true
+			}
+		}
+	}
+
+	return sessions
 }
 
 func (h *Hub) SendToUser(userID int, message []byte) {

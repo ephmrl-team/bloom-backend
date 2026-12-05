@@ -8,6 +8,7 @@ type PushDevice struct {
 	Token       string    `db:"token" json:"token"`
 	Platform    string    `db:"platform" json:"platform"`
 	Environment string    `db:"environment" json:"environment"`
+	SessionID   *int      `db:"session_id" json:"-"`
 	CreatedAt   time.Time `db:"created_at" json:"created_at"`
 	UpdatedAt   time.Time `db:"updated_at" json:"updated_at"`
 }

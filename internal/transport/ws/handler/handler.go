@@ -27,9 +27,9 @@ func HandleWS(hub *types.Hub) func(c *websocket.Conn) {
 			return
 		}
 
-		client := types.NewClient(hub, c, session.UserID)
+		client := types.NewClient(hub, c, session.UserID, session.ID)
 
-		hub.RegisterUser(session.UserID, client)
+		hub.RegisterUser(session.UserID, session.ID, client)
 		_ = hub.Presence.Touch(session.UserID)
 		go client.WritePump()
 
@@ -37,7 +37,7 @@ func HandleWS(hub *types.Hub) func(c *websocket.Conn) {
 			if chatID, offline := hub.CloseActiveChat(client); offline {
 				notifyChatPresenceByID(hub, session.UserID, session.PublicID, chatID, false)
 			}
-			hub.UnregisterUser(session.UserID, client)
+			hub.UnregisterUser(session.UserID, session.ID, client)
 			hub.LeaveAllRooms(client)
 			client.Close()
 		}()

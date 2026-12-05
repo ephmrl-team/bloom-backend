@@ -15,7 +15,7 @@ func (r *PushDeviceRepo) GetByUserIDs(userIDs []int) ([]*domain.PushDevice, erro
 	}
 
 	query := `
-		SELECT id, user_id, token, platform, environment, created_at, updated_at
+		SELECT id, user_id, token, platform, environment, session_id, created_at, updated_at
 		FROM push_devices
 		WHERE user_id = ANY($1)
 	`

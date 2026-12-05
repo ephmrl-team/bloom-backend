@@ -7,7 +7,7 @@ import (
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
 )
 
-func (p *PushApp) Register(ctx context.Context, userID int, req *domain.RegisterPushTokenRequest) error {
+func (p *PushApp) Register(ctx context.Context, userID int, sessionID int, req *domain.RegisterPushTokenRequest) error {
 	if req.Token == "" {
 		return domain.InvalidRequest("invalid push token")
 	}
@@ -31,6 +31,7 @@ func (p *PushApp) Register(ctx context.Context, userID int, req *domain.Register
 		Token:       req.Token,
 		Platform:    platform,
 		Environment: environment,
+		SessionID:   &sessionID,
 	}
 
 	if err := p.devices.Upsert(device); err != nil {
