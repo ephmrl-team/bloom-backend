@@ -29,6 +29,22 @@ func (c *ChatApp) GetChatsByUserID(user_id int) ([]*domain.ChatWithLastMessage, 
 
 		chats[chat].UnreadCount = readInfo.UnreadCount
 
+		for member := range chats[chat].Members {
+			if chats[chat].Members[member].ID == user_id {
+				continue
+			}
+
+			peerReadInfo, err := c.messages.GetChatReadInfo(chats[chat].ID, chats[chat].Members[member].ID)
+			if err != nil {
+				logger.LogError(err.Error(), "chat-app")
+				break
+			}
+
+			chats[chat].PeerLastReadMessageID = peerReadInfo.LastReadMessageID
+			chats[chat].PeerLastReadAt = peerReadInfo.LastReadAt
+			break
+		}
+
 		if readInfo.LastReadMessageID != nil {
 			lastReadMessage, err := c.messages.GetByID(*readInfo.LastReadMessageID)
 			if err != nil {

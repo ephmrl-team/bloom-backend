@@ -105,6 +105,11 @@ func (h *ChatHandler) GetChatsByUserID(c *fiber.Ctx) error {
 				lastSeenAt = lastSeen[other.ID]
 			}
 
+			peerReadState := fiber.Map{
+				"last_read_message_id": chat.PeerLastReadMessageID,
+				"last_read_at":         chat.PeerLastReadAt,
+			}
+
 			responseChats = append(responseChats, fiber.Map{
 				"id":                chat.ID,
 				"type":              chat.Type,
@@ -112,6 +117,7 @@ func (h *ChatHandler) GetChatsByUserID(c *fiber.Ctx) error {
 				"handshake":         chat.Handshake,
 				"last_message":      chat.LastMessage,
 				"last_read_message": chat.LastReadMessage,
+				"peer_read_state":   peerReadState,
 				"unread_count":      chat.UnreadCount,
 				"online":            online,
 				"last_seen_at":      lastSeenAt,

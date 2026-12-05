@@ -104,6 +104,29 @@ func (h *ChatHandler) GetChatByID(c *fiber.Ctx) error {
 
 	other := h.chatApp.GetOtherMember(chat, session.UserID)
 
+	var peerReadState fiber.Map
+
+	if other != nil {
+		peerReadInfo, err := h.messageApp.GetChatReadInfo(c.Context(), other.ID, chat.ID)
+		if appErr, ok := err.(*domain.AppError); ok {
+			return c.Status(appErr.Status).JSON(fiber.Map{
+				"error":   appErr.Code,
+				"message": appErr.Msg,
+			})
+		}
+		if err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"error":   "internal_error",
+				"message": "internal error",
+			})
+		}
+
+		peerReadState = fiber.Map{
+			"last_read_message_id": peerReadInfo.LastReadMessageID,
+			"last_read_at":         peerReadInfo.LastReadAt,
+		}
+	}
+
 	online := false
 	var lastSeenAt *time.Time
 
@@ -113,13 +136,14 @@ func (h *ChatHandler) GetChatByID(c *fiber.Ctx) error {
 	}
 
 	return c.JSON(fiber.Map{
-		"id":           chat.ID,
-		"type":         chat.Type,
-		"members":      chat.Members,
-		"handshake":    chat.Handshake,
-		"read_state":   readState,
-		"online":       online,
-		"last_seen_at": lastSeenAt,
-		"created_at":   chat.CreatedAt,
+		"id":              chat.ID,
+		"type":            chat.Type,
+		"members":         chat.Members,
+		"handshake":       chat.Handshake,
+		"read_state":      readState,
+		"peer_read_state": peerReadState,
+		"online":          online,
+		"last_seen_at":    lastSeenAt,
+		"created_at":      chat.CreatedAt,
 	})
 }

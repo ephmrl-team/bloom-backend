@@ -60,13 +60,15 @@ type Member struct {
 }
 
 type ChatWithLastMessage struct {
-	ID              int        `json:"id"`
-	Members         []User     `json:"members"`
-	Handshake       *Handshake `json:"handshake,omitempty"`
-	Type            string     `json:"type"`
-	Title           string     `json:"title"`
-	CreatedAt       time.Time  `json:"created_at" db:"created_at"`
-	LastMessage     *Message   `json:"last_message,omitempty"`
-	LastReadMessage *Message   `json:"last_read_message,omitempty"`
-	UnreadCount     int        `json:"unread_count"`
+	ID                    int        `json:"id"`
+	Members               []User     `json:"members"`
+	Handshake             *Handshake `json:"handshake,omitempty"`
+	Type                  string     `json:"type"`
+	Title                 string     `json:"title"`
+	CreatedAt             time.Time  `json:"created_at" db:"created_at"`
+	LastMessage           *Message   `json:"last_message,omitempty"`
+	LastReadMessage       *Message   `json:"last_read_message,omitempty"`
+	UnreadCount           int        `json:"unread_count"`
+	PeerLastReadMessageID *int       `json:"peer_last_read_message_id,omitempty"`
+	PeerLastReadAt        *time.Time `json:"peer_last_read_at,omitempty"`
 }
