@@ -6,15 +6,17 @@ import (
 
 func buildMessagePayload(chatID int, senderName string) ([]byte, error) {
 	title := "Bloom"
+	body := "You have a new message"
 	if senderName != "" {
 		title = senderName
+		body = "Sent you a message"
 	}
 
 	payload := map[string]any{
 		"aps": map[string]any{
 			"alert": map[string]string{
 				"title": title,
-				"body":  "You have a new message",
+				"body":  body,
 			},
 			"sound": "default",
 		},
