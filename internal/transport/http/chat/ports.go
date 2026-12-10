@@ -18,6 +18,9 @@ type ChatApp interface {
 	GetMemberGroups(ctx context.Context, memberID int) ([]domain.GroupMember, error)
 	InviteUsersToGroup(ctx context.Context, chatID, invitedByID int, members []domain.GroupMember) error
 	GetOtherMember(chat *domain.Chat, memberID int) *domain.User
+	MuteChat(ctx context.Context, user_id, chatID int) (*domain.ChatMuteState, error)
+	UnmuteChat(ctx context.Context, user_id, chatID int) error
+	GetChatMuteInfo(ctx context.Context, user_id, chatID int) (*domain.ChatMuteInfo, error)
 }
 
 type MessageApp interface {

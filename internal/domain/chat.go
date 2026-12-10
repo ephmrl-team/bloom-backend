@@ -71,4 +71,5 @@ type ChatWithLastMessage struct {
 	UnreadCount           int        `json:"unread_count"`
 	PeerLastReadMessageID *int       `json:"peer_last_read_message_id,omitempty"`
 	PeerLastReadAt        *time.Time `json:"peer_last_read_at,omitempty"`
+	IsMuted               bool       `json:"is_muted"`
 }

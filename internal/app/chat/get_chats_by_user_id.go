@@ -17,6 +17,13 @@ func (c *ChatApp) GetChatsByUserID(user_id int) ([]*domain.ChatWithLastMessage, 
 	}
 
 	for chat := range chats {
+		muteInfo, err := c.mutes.GetChatMuteInfo(chats[chat].ID, user_id)
+		if err != nil {
+			logger.LogError(err.Error(), "chat-app")
+		} else if muteInfo != nil {
+			chats[chat].IsMuted = muteInfo.IsMuted
+		}
+
 		if chats[chat].Type != "private" {
 			continue
 		}

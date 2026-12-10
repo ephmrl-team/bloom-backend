@@ -153,6 +153,29 @@ func (h *MessageHandler) Send(c *fiber.Ctx) error {
 		}
 
 		if len(targets) > 0 {
+			mutedUserIDs, err := h.chatApp.GetMutedUserIDs(chat.ID, targets)
+			if err != nil {
+				logger.LogError(err.Error(), "message-handler")
+			}
+
+			if len(mutedUserIDs) > 0 {
+				muted := make(map[int]bool, len(mutedUserIDs))
+				for _, mutedUserID := range mutedUserIDs {
+					muted[mutedUserID] = true
+				}
+
+				filteredTargets := make([]int, 0, len(targets))
+				for _, target := range targets {
+					if muted[target] {
+						continue
+					}
+					filteredTargets = append(filteredTargets, target)
+				}
+				targets = filteredTargets
+			}
+		}
+
+		if len(targets) > 0 {
 			go func() {
 				if err := h.pushApp.NotifyNewMessage(context.Background(), targets, chat.ID, senderName); err != nil {
 					logger.LogError(err.Error(), "message-handler")

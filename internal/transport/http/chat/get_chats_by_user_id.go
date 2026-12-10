@@ -121,6 +121,7 @@ func (h *ChatHandler) GetChatsByUserID(c *fiber.Ctx) error {
 				"unread_count":      chat.UnreadCount,
 				"online":            online,
 				"last_seen_at":      lastSeenAt,
+				"is_muted":          chat.IsMuted,
 				"created_at":        chat.CreatedAt,
 			})
 		case "group":
@@ -153,6 +154,7 @@ func (h *ChatHandler) GetChatsByUserID(c *fiber.Ctx) error {
 				"handshake":           handshake,
 				"encrypted_group_key": encryptedGroupKey,
 				"last_message":        chat.LastMessage,
+				"is_muted":            chat.IsMuted,
 				"created_at":          chat.CreatedAt,
 			})
 		}

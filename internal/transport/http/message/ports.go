@@ -9,6 +9,7 @@ import (
 type ChatApp interface {
 	GetOtherMember(chat *domain.Chat, memberID int) *domain.User
 	GetGroupMembers(ctx context.Context, groupID int) ([]domain.GroupMember, error)
+	GetMutedUserIDs(chatID int, userIDs []int) ([]int, error)
 }
 
 type MessageApp interface {

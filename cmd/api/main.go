@@ -25,6 +25,7 @@ import (
 	"github.com/ephmrl-team/bloom-backend/internal/redis"
 	"github.com/ephmrl-team/bloom-backend/internal/repository"
 	chatrepo "github.com/ephmrl-team/bloom-backend/internal/repository/chat"
+	chatmuterepo "github.com/ephmrl-team/bloom-backend/internal/repository/chat_mute"
 	groupmemberrepo "github.com/ephmrl-team/bloom-backend/internal/repository/group_member"
 	keysrepo "github.com/ephmrl-team/bloom-backend/internal/repository/keys"
 	messagerepo "github.com/ephmrl-team/bloom-backend/internal/repository/message"
@@ -68,6 +69,7 @@ func main() {
 
 	userRepo := userrepo.NewUserRepo(db)
 	chatRepo := chatrepo.NewChatRepo(db, userRepo)
+	chatMuteRepo := chatmuterepo.NewChatMuteRepo(db)
 	messageRepo := messagerepo.NewMessageRepo(db)
 	groupMemberRepo := groupmemberrepo.NewGroupMemberRepo(db)
 	sessionRepo := sessionrepo.NewSessionRepo(db, userRepo)
@@ -81,7 +83,7 @@ func main() {
 	authApp := authapp.NewAuthApp(sessionApp, keysApp, userRepo, rdb)
 	exchangeApp := exchangeapp.NewExchangeApp(sessionApp, userRepo, rdb)
 	userApp := userapp.NewUserApp(userRepo)
-	chatApp := chatapp.NewChatApp(chatRepo, groupMemberRepo, messageRepo)
+	chatApp := chatapp.NewChatApp(chatRepo, groupMemberRepo, messageRepo, chatMuteRepo)
 	messageApp := messageapp.NewMessageApp(messageRepo, groupMemberRepo, chatApp)
 	presenceApp := presenceapp.NewPresenceApp(rdb)
 
@@ -176,6 +178,8 @@ func main() {
 	chatGroup.Get("/:c_id/messages/:m_id/thread/before/:before_id", authMiddleware.Handle(), chatHandler.GetThreadMessagesBefore)
 	chatGroup.Get("/:c_id/messages/:m_id/thread/after/:after_id", authMiddleware.Handle(), chatHandler.GetThreadMessagesAfter)
 	chatGroup.Post("/:c_id/members", authMiddleware.Handle(), chatHandler.InviteUsersToGroup)
+	chatGroup.Post("/:id/mute", authMiddleware.Handle(), chatHandler.MuteChat)
+	chatGroup.Post("/:id/unmute", authMiddleware.Handle(), chatHandler.UnmuteChat)
 
 	fiberApp.Get("/chats", authMiddleware.Handle(), chatHandler.GetChatsByUserID)
 

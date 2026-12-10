@@ -26,3 +26,10 @@ type MessageRepo interface {
 	GetChatReadInfo(chatID, userID int) (*domain.ChatReadInfo, error)
 	GetByID(id int) (*domain.Message, error)
 }
+
+type ChatMuteRepo interface {
+	Upsert(chatID, userID int) (*domain.ChatMuteState, error)
+	Delete(chatID, userID int) error
+	GetChatMuteInfo(chatID, userID int) (*domain.ChatMuteInfo, error)
+	GetMutedUserIDs(chatID int, userIDs []int) ([]int, error)
+}
