@@ -33,3 +33,9 @@ type ChatMuteRepo interface {
 	GetChatMuteInfo(chatID, userID int) (*domain.ChatMuteInfo, error)
 	GetMutedUserIDs(chatID int, userIDs []int) ([]int, error)
 }
+
+type ChatPinRepo interface {
+	Upsert(chatID, userID int) (*domain.ChatPinState, error)
+	Delete(chatID, userID int) error
+	GetChatPinInfo(chatID, userID int) (*domain.ChatPinInfo, error)
+}

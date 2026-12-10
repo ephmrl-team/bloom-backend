@@ -21,6 +21,9 @@ type ChatApp interface {
 	MuteChat(ctx context.Context, user_id, chatID int) (*domain.ChatMuteState, error)
 	UnmuteChat(ctx context.Context, user_id, chatID int) error
 	GetChatMuteInfo(ctx context.Context, user_id, chatID int) (*domain.ChatMuteInfo, error)
+	PinChat(ctx context.Context, user_id, chatID int) (*domain.ChatPinState, error)
+	UnpinChat(ctx context.Context, user_id, chatID int) error
+	GetChatPinInfo(ctx context.Context, user_id, chatID int) (*domain.ChatPinInfo, error)
 }
 
 type MessageApp interface {

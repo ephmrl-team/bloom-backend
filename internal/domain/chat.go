@@ -72,4 +72,5 @@ type ChatWithLastMessage struct {
 	PeerLastReadMessageID *int       `json:"peer_last_read_message_id,omitempty"`
 	PeerLastReadAt        *time.Time `json:"peer_last_read_at,omitempty"`
 	IsMuted               bool       `json:"is_muted"`
+	IsPinned              bool       `json:"is_pinned"`
 }

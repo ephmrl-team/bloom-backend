@@ -50,6 +50,20 @@ func (h *ChatHandler) GetChatByID(c *fiber.Ctx) error {
 		})
 	}
 
+	pinInfo, err := h.chatApp.GetChatPinInfo(c.Context(), session.UserID, chat.ID)
+	if appErr, ok := err.(*domain.AppError); ok {
+		return c.Status(appErr.Status).JSON(fiber.Map{
+			"error":   appErr.Code,
+			"message": appErr.Msg,
+		})
+	}
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "internal_error",
+			"message": "internal error",
+		})
+	}
+
 	if chat.Type == "group" {
 		member, err := h.chatApp.GetGroupMember(c.Context(), session.UserID, chat.ID)
 		if appErr, ok := err.(*domain.AppError); ok {
@@ -94,6 +108,7 @@ func (h *ChatHandler) GetChatByID(c *fiber.Ctx) error {
 			"handshake":           handshake,
 			"encrypted_group_key": encryptedGroupKey,
 			"is_muted":            muteInfo.IsMuted,
+			"is_pinned":           pinInfo.IsPinned,
 			"created_at":          chat.CreatedAt,
 		})
 	}
@@ -160,6 +175,7 @@ func (h *ChatHandler) GetChatByID(c *fiber.Ctx) error {
 		"online":          online,
 		"last_seen_at":    lastSeenAt,
 		"is_muted":        muteInfo.IsMuted,
+		"is_pinned":       pinInfo.IsPinned,
 		"created_at":      chat.CreatedAt,
 	})
 }

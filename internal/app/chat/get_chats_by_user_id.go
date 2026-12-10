@@ -24,6 +24,13 @@ func (c *ChatApp) GetChatsByUserID(user_id int) ([]*domain.ChatWithLastMessage, 
 			chats[chat].IsMuted = muteInfo.IsMuted
 		}
 
+		pinInfo, err := c.pins.GetChatPinInfo(chats[chat].ID, user_id)
+		if err != nil {
+			logger.LogError(err.Error(), "chat-app")
+		} else if pinInfo != nil {
+			chats[chat].IsPinned = pinInfo.IsPinned
+		}
+
 		if chats[chat].Type != "private" {
 			continue
 		}
