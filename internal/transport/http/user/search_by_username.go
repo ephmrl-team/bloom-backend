@@ -1,12 +1,14 @@
 package user
 
 import (
+	"strings"
+
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/gofiber/fiber/v2"
 )
 
 func (h *UserHandler) SearchByUsername(c *fiber.Ctx) error {
-	query := c.Query("q", "")
+	query := strings.TrimSpace(c.Query("q", ""))
 	limit := c.QueryInt("limit", 20)
 	offset := c.QueryInt("offset", 0)
 
@@ -20,11 +22,8 @@ func (h *UserHandler) SearchByUsername(c *fiber.Ctx) error {
 		offset = 0
 	}
 
-	if len(query) == 0 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error":   "invalid_request",
-			"message": "query is required",
-		})
+	if len(query) < 3 {
+		return c.JSON([]*domain.User{})
 	}
 
 	users, err := h.userApp.SearchUsersByUsername(query, limit, offset)

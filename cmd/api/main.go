@@ -165,11 +165,9 @@ func main() {
 
 	userGroup.Get("/me", authMiddleware.Handle(), userHandler.GetUser)
 	userGroup.Post("/edit", authMiddleware.Handle(), userHandler.EditUser)
-	userGroup.Get("/search", userHandler.SearchByUsername)
+	userGroup.Get("/search", authMiddleware.Handle(), userHandler.SearchByUsername)
 	userGroup.Get("/:id", userHandler.GetUserByID)
 	userGroup.Get("/keys/:type", authMiddleware.Handle(), keysHandler.GetUserKeys)
-
-	fiberApp.Get("/users", userHandler.GetAllUsers)
 
 	chatGroup.Post("/create", authMiddleware.Handle(), chatHandler.CreateChat)
 	chatGroup.Get("/:id", authMiddleware.Handle(), chatHandler.GetChatByID)

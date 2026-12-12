@@ -12,23 +12,16 @@ func (r *UserRepo) SearchUsersByUsername(query string, limit, offset int) ([]*do
     SELECT id, public_id, auth_lookup_id, username, display_name, description, ml_kem_public_key, ecdh_public_key, ed_public_key, date
     FROM users
     WHERE
-        (
-            username ILIKE '%' || $1 || '%'
-            OR display_name ILIKE '%' || $1 || '%'
-            OR similarity(username, cyr_to_lat($1)) > 0.3
-            OR similarity(cyr_to_lat(display_name), cyr_to_lat($1)) > 0.3
-        )
+        username <> ''
         AND ml_kem_public_key IS NOT NULL AND ml_kem_public_key <> ''
         AND ecdh_public_key IS NOT NULL AND ecdh_public_key <> ''
         AND ed_public_key IS NOT NULL AND ed_public_key <> ''
+        AND lower(username) LIKE lower($1) || '%'
+        AND (username <> public_id OR char_length($1) >= 5)
     ORDER BY
-        CASE WHEN username ILIKE $1 THEN 1 ELSE 0 END DESC,
-        CASE WHEN username ILIKE $1 || '%' THEN 1 ELSE 0 END DESC,
-        CASE WHEN display_name ILIKE $1 || '%' THEN 1 ELSE 0 END DESC,
-        GREATEST(
-            similarity(username, cyr_to_lat($1)),
-            similarity(cyr_to_lat(display_name), cyr_to_lat($1))
-        ) DESC
+        CASE WHEN lower(username) = lower($1) THEN 0 ELSE 1 END,
+        CASE WHEN username <> public_id THEN 0 ELSE 1 END,
+        username
     LIMIT $2 OFFSET $3;
 	`
 
@@ -38,7 +31,7 @@ func (r *UserRepo) SearchUsersByUsername(query string, limit, offset int) ([]*do
 
 	duration := time.Since(start)
 
-	metrics.ObserveDB("users_search_by_username_and_displayname", duration, err)
+	metrics.ObserveDB("users_search_by_username", duration, err)
 
 	if err != nil {
 		return nil, err
