@@ -48,7 +48,16 @@ func (c *ChatApp) GetChatsByUserID(user_id int) ([]*domain.ChatWithLastMessage, 
 				continue
 			}
 
-			peerReadInfo, err := c.messages.GetChatReadInfo(chats[chat].ID, chats[chat].Members[member].ID)
+			peerID := chats[chat].Members[member].ID
+			blockInfo, err := c.blocks.GetBlockInfo(user_id, peerID)
+			if err != nil {
+				logger.LogError(err.Error(), "chat-app")
+			} else if blockInfo != nil {
+				chats[chat].IsBlockedByMe = blockInfo.BlockedByMe
+				chats[chat].IsBlockedByPeer = blockInfo.BlockedByPeer
+			}
+
+			peerReadInfo, err := c.messages.GetChatReadInfo(chats[chat].ID, peerID)
 			if err != nil {
 				logger.LogError(err.Error(), "chat-app")
 				break

@@ -25,6 +25,9 @@ func (a *AuthApp) LoginBegin(authLookupID string) (*domain.KeysRequest, string, 
 	if user == nil {
 		return nil, "", "", domain.NotFound("user is not found")
 	}
+	if user.BannedAt != nil {
+		return nil, "", "", domain.Forbidden("account is banned")
+	}
 
 	ctx := context.Background()
 

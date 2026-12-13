@@ -31,4 +31,9 @@ type GroupMemberRepo interface {
 
 type ChatApp interface {
 	GetChatByID(ctx context.Context, user_id int, id int) (*domain.Chat, error)
+	GetOtherMember(chat *domain.Chat, memberID int) *domain.User
+}
+
+type BlockRepo interface {
+	IsBlockedBetween(userA, userB int) (bool, error)
 }

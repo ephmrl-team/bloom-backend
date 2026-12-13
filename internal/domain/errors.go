@@ -54,3 +54,9 @@ func NotExpired(msg string) *AppError { return &AppError{Status: 400, Code: "not
 func Unauthorized(msg string) *AppError {
 	return &AppError{Status: 401, Code: "unauthorized", Msg: msg}
 }
+func UserBlocked(msg string) *AppError {
+	return &AppError{Status: 403, Code: "user_blocked", Msg: msg}
+}
+func Forbidden(msg string) *AppError {
+	return &AppError{Status: 403, Code: "forbidden", Msg: msg}
+}

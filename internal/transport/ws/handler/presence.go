@@ -15,6 +15,10 @@ func notifyChatPresence(hub *types.Hub, chat *domain.Chat, userID int, publicID 
 		return
 	}
 
+	if blocked, err := hub.Chats.IsBlockedBetween(userID, other.ID); err != nil || blocked {
+		return
+	}
+
 	var lastSeenAt *time.Time
 	if !online {
 		now := time.Now()

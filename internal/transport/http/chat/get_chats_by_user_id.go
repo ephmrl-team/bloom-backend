@@ -105,25 +105,32 @@ func (h *ChatHandler) GetChatsByUserID(c *fiber.Ctx) error {
 				lastSeenAt = lastSeen[other.ID]
 			}
 
+			if chat.IsBlockedByMe || chat.IsBlockedByPeer {
+				online = false
+				lastSeenAt = nil
+			}
+
 			peerReadState := fiber.Map{
 				"last_read_message_id": chat.PeerLastReadMessageID,
 				"last_read_at":         chat.PeerLastReadAt,
 			}
 
 			responseChats = append(responseChats, fiber.Map{
-				"id":                chat.ID,
-				"type":              chat.Type,
-				"members":           chat.Members,
-				"handshake":         chat.Handshake,
-				"last_message":      chat.LastMessage,
-				"last_read_message": chat.LastReadMessage,
-				"peer_read_state":   peerReadState,
-				"unread_count":      chat.UnreadCount,
-				"online":            online,
-				"last_seen_at":      lastSeenAt,
-				"is_muted":          chat.IsMuted,
-				"is_pinned":         chat.IsPinned,
-				"created_at":        chat.CreatedAt,
+				"id":                 chat.ID,
+				"type":               chat.Type,
+				"members":            chat.Members,
+				"handshake":          chat.Handshake,
+				"last_message":       chat.LastMessage,
+				"last_read_message":  chat.LastReadMessage,
+				"peer_read_state":    peerReadState,
+				"unread_count":       chat.UnreadCount,
+				"online":             online,
+				"last_seen_at":       lastSeenAt,
+				"is_muted":           chat.IsMuted,
+				"is_pinned":          chat.IsPinned,
+				"is_blocked_by_me":   chat.IsBlockedByMe,
+				"is_blocked_by_peer": chat.IsBlockedByPeer,
+				"created_at":         chat.CreatedAt,
 			})
 		case "group":
 			member, exists := groupsMemberMap[chat.ID]

@@ -15,6 +15,19 @@ func (m *MessageApp) Send(ctx context.Context, user_id int, message *domain.Sock
 		return nil, nil, false, err
 	}
 
+	if chat.Type == "private" {
+		if other := m.chats.GetOtherMember(chat, user_id); other != nil {
+			blocked, err := m.blocks.IsBlockedBetween(user_id, other.ID)
+			if err != nil {
+				logger.LogError(err.Error(), "message-app")
+				return nil, nil, false, domain.Failed("failed to check block state")
+			}
+			if blocked {
+				return nil, nil, false, domain.UserBlocked("user is blocked")
+			}
+		}
+	}
+
 	var replyTo *domain.Message
 	var threadRootID *int
 	if message.ReplyTo != 0 {

@@ -9,12 +9,14 @@ import (
 	"github.com/gofiber/websocket/v2"
 
 	authapp "github.com/ephmrl-team/bloom-backend/internal/app/auth"
+	blockapp "github.com/ephmrl-team/bloom-backend/internal/app/block"
 	chatapp "github.com/ephmrl-team/bloom-backend/internal/app/chat"
 	exchangeapp "github.com/ephmrl-team/bloom-backend/internal/app/exchange"
 	keysapp "github.com/ephmrl-team/bloom-backend/internal/app/keys"
 	messageapp "github.com/ephmrl-team/bloom-backend/internal/app/message"
 	presenceapp "github.com/ephmrl-team/bloom-backend/internal/app/presence"
 	pushapp "github.com/ephmrl-team/bloom-backend/internal/app/push"
+	reportapp "github.com/ephmrl-team/bloom-backend/internal/app/report"
 	sessionapp "github.com/ephmrl-team/bloom-backend/internal/app/session"
 	userapp "github.com/ephmrl-team/bloom-backend/internal/app/user"
 	authservice "github.com/ephmrl-team/bloom-backend/internal/auth"
@@ -31,8 +33,10 @@ import (
 	keysrepo "github.com/ephmrl-team/bloom-backend/internal/repository/keys"
 	messagerepo "github.com/ephmrl-team/bloom-backend/internal/repository/message"
 	pushdevicerepo "github.com/ephmrl-team/bloom-backend/internal/repository/push_device"
+	reportrepo "github.com/ephmrl-team/bloom-backend/internal/repository/report"
 	sessionrepo "github.com/ephmrl-team/bloom-backend/internal/repository/session"
 	userrepo "github.com/ephmrl-team/bloom-backend/internal/repository/user"
+	userblockrepo "github.com/ephmrl-team/bloom-backend/internal/repository/user_block"
 	authhandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/auth"
 	chathandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/chat"
 	exchangehandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/exchange"
@@ -40,6 +44,7 @@ import (
 	messagehandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/message"
 	"github.com/ephmrl-team/bloom-backend/internal/transport/http/middleware"
 	pushhandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/push"
+	reporthandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/report"
 	sessionhandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/session"
 	userhandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/user"
 	"github.com/ephmrl-team/bloom-backend/internal/transport/ws/handler"
@@ -69,6 +74,8 @@ func main() {
 	metrics.Init()
 
 	userRepo := userrepo.NewUserRepo(db)
+	userBlockRepo := userblockrepo.NewUserBlockRepo(db)
+	reportRepo := reportrepo.NewReportRepo(db)
 	chatRepo := chatrepo.NewChatRepo(db, userRepo)
 	chatMuteRepo := chatmuterepo.NewChatMuteRepo(db)
 	chatPinRepo := chatpinrepo.NewChatPinRepo(db)
@@ -84,10 +91,12 @@ func main() {
 	keysApp := keysapp.NewKeysApp(keysRepo, userRepo)
 	authApp := authapp.NewAuthApp(sessionApp, keysApp, userRepo, rdb)
 	exchangeApp := exchangeapp.NewExchangeApp(sessionApp, userRepo, rdb)
-	userApp := userapp.NewUserApp(userRepo)
-	chatApp := chatapp.NewChatApp(chatRepo, groupMemberRepo, messageRepo, chatMuteRepo, chatPinRepo)
-	messageApp := messageapp.NewMessageApp(messageRepo, groupMemberRepo, chatApp)
 	presenceApp := presenceapp.NewPresenceApp(rdb)
+	blockApp := blockapp.NewBlockApp(userRepo, userBlockRepo)
+	userApp := userapp.NewUserApp(userRepo, presenceApp, rdb)
+	chatApp := chatapp.NewChatApp(chatRepo, groupMemberRepo, messageRepo, chatMuteRepo, chatPinRepo, userBlockRepo)
+	messageApp := messageapp.NewMessageApp(messageRepo, groupMemberRepo, chatApp, userBlockRepo)
+	reportApp := reportapp.NewReportApp(reportRepo, userRepo, chatApp, messageRepo)
 
 	var pushSender *apns.Client
 	var pushApp *pushapp.PushApp
@@ -109,7 +118,7 @@ func main() {
 
 	authHandler := authhandler.NewAuthHandler(authApp)
 	exchangeHandler := exchangehandler.NewExchangeHandler(exchangeApp)
-	userHandler := userhandler.NewUserHandler(userApp)
+	userHandler := userhandler.NewUserHandler(userApp, blockApp, chatApp, hub)
 	chatHandler := chathandler.NewChatHandler(chatApp, userApp, messageApp, presenceApp, hub)
 	var pushNotifier messagehandler.PushApp
 	var pushHandler *pushhandler.PushHandler
@@ -120,6 +129,7 @@ func main() {
 	messageHandler := messagehandler.NewMessageHandler(chatApp, messageApp, hub, pushNotifier)
 	sessionHandler := sessionhandler.NewSessionHandler(sessionApp, chatRepo)
 	keysHandler := keyshandler.NewKeysHandler(keysApp)
+	reportHandler := reporthandler.NewReportHandler(reportApp)
 
 	fiberApp := fiber.New()
 
@@ -132,6 +142,7 @@ func main() {
 		rateLimiter := middleware.NewAdaptiveRateLimiter(cfg.RateLimitWindow())
 
 		rateLimiter.SetLimit("auth", cfg.RateLimit.AuthRequestsPerMinute)
+		rateLimiter.SetLimit("report", 5)
 		rateLimiter.SetLimit("api", cfg.RateLimit.GeneralRequestsPerMinute)
 
 		fiberApp.Use(rateLimiter.RateLimit())
@@ -166,9 +177,14 @@ func main() {
 	userGroup.Get("/me", authMiddleware.Handle(), userHandler.GetUser)
 	userGroup.Post("/edit", authMiddleware.Handle(), userHandler.EditUser)
 	userGroup.Get("/search", authMiddleware.Handle(), userHandler.SearchByUsername)
+	userGroup.Get("/blocked", authMiddleware.Handle(), userHandler.GetBlockedUsers)
+	userGroup.Post("/delete", authMiddleware.Handle(), userHandler.DeleteUser)
+	userGroup.Post("/:id/block", authMiddleware.Handle(), userHandler.BlockUser)
+	userGroup.Post("/:id/unblock", authMiddleware.Handle(), userHandler.UnblockUser)
 	userGroup.Get("/:id", userHandler.GetUserByID)
 	userGroup.Get("/keys/:type", authMiddleware.Handle(), keysHandler.GetUserKeys)
 
+	fiberApp.Post("/report", authMiddleware.Handle(), reportHandler.Create)
 	chatGroup.Post("/create", authMiddleware.Handle(), chatHandler.CreateChat)
 	chatGroup.Get("/:id", authMiddleware.Handle(), chatHandler.GetChatByID)
 	chatGroup.Get("/:id/presence", authMiddleware.Handle(), chatHandler.GetChatPresence)

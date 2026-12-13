@@ -1,10 +1,25 @@
 package user
 
-import "github.com/ephmrl-team/bloom-backend/internal/domain"
+import (
+	"context"
+
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
+)
 
 type UserApp interface {
 	GetUserByID(id int) (*domain.User, error)
 	GetUserByPublicID(id string) (*domain.User, error)
 	SearchUsersByUsername(username string, limit, offset int) ([]*domain.User, error)
 	EditUser(user_id int, editedUser *domain.User) (*domain.User, error)
+	DeleteAccount(ctx context.Context, userID int, publicID string) ([]int, []int, error)
+}
+
+type BlockApp interface {
+	BlockUser(ctx context.Context, blockerID int, targetPublicID string) (*domain.UserBlockState, int, error)
+	UnblockUser(ctx context.Context, blockerID int, targetPublicID string) (*domain.UserBlockState, int, error)
+	GetBlockedUsers(blockerID int) ([]domain.User, error)
+}
+
+type ChatApp interface {
+	GetChatsByUserID(userID int) ([]*domain.ChatWithLastMessage, error)
 }

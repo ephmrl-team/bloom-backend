@@ -77,6 +77,14 @@ func (h *ChatHandler) createGroupChat(c *fiber.Ctx, sessionUser *domain.User) er
 		})
 	}
 
+	groupMembers, blockErr := h.filterBlockedMembers(sessionUser.ID, groupMembers)
+	if blockErr != nil {
+		return c.Status(blockErr.Status).JSON(fiber.Map{
+			"error":   blockErr.Code,
+			"message": blockErr.Msg,
+		})
+	}
+
 	creatorGroupMember := domain.GroupMember{
 		MemberID: sessionUser.ID,
 		Role:     "creator",
@@ -246,6 +254,20 @@ func (h *ChatHandler) createPrivateChat(c *fiber.Ctx, sessionUser *domain.User) 
 		})
 	}
 
+	blocked, err := h.chatApp.IsBlockedBetween(sessionUser.ID, user.ID)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "internal_error",
+			"message": "internal error",
+		})
+	}
+	if blocked {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "user_blocked",
+			"message": "user is blocked",
+		})
+	}
+
 	chat, err := h.chatApp.GetChatWithUsers(sessionUser.ID, user.ID)
 	if appErr, ok := err.(*domain.AppError); ok {
 		return c.Status(appErr.Status).JSON(fiber.Map{
@@ -308,4 +330,23 @@ func (h *ChatHandler) createPrivateChat(c *fiber.Ctx, sessionUser *domain.User) 
 	h.wsHub.SendToUser(user.ID, b)
 
 	return c.JSON(chat)
+}
+
+func (h *ChatHandler) filterBlockedMembers(ownerID int, members []domain.GroupMember) ([]domain.GroupMember, *domain.AppError) {
+	filtered := make([]domain.GroupMember, 0, len(members))
+	for _, member := range members {
+		if member.MemberID == ownerID {
+			filtered = append(filtered, member)
+			continue
+		}
+		blocked, err := h.chatApp.IsBlockedBetween(ownerID, member.MemberID)
+		if err != nil {
+			return nil, domain.Failed("failed to check block state")
+		}
+		if blocked {
+			continue
+		}
+		filtered = append(filtered, member)
+	}
+	return filtered, nil
 }

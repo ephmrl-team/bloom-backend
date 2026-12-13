@@ -11,9 +11,12 @@ func (s *SessionApp) GetSession(token string) (*domain.Session, error) {
 		return nil, domain.Unauthorized("failed to extract token")
 	}
 
-	_, err = s.users.GetByID(userID)
+	user, err := s.users.GetByID(userID)
 	if err != nil {
 		return nil, domain.Unauthorized("user not found")
+	}
+	if user.BannedAt != nil {
+		return nil, domain.Unauthorized("account is banned")
 	}
 
 	session, err := s.session.GetByToken(crypto.HashSHA256(token))

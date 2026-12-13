@@ -21,6 +21,7 @@ func NewAdaptiveRateLimiter(window time.Duration) *AdaptiveRateLimiter {
 		requests: make(map[string][]time.Time),
 		limits: map[string]int{
 			"auth":      5,
+			"report":    5,
 			"api":       60,
 			"websocket": 100,
 		},
@@ -76,6 +77,9 @@ func (arl *AdaptiveRateLimiter) getRequestType(path string) string {
 	}
 	if strings.HasPrefix(path, "/ws") {
 		return "websocket"
+	}
+	if strings.HasPrefix(path, "/report") {
+		return "report"
 	}
 	return "api"
 }

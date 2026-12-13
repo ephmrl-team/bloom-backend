@@ -23,6 +23,9 @@ func (a *AuthApp) LoginFinish(user_id, signature string) (string, *domain.User, 
 	if user == nil {
 		return "", nil, nil, domain.NotFound("user is not found")
 	}
+	if user.BannedAt != nil {
+		return "", nil, nil, domain.Forbidden("account is banned")
+	}
 
 	ctx := context.Background()
 

@@ -22,7 +22,8 @@ func (r *UserRepo) GetUsersByIDs(ids []int) ([]domain.User, error) {
 			ml_kem_public_key,
 			ecdh_public_key,
 			ed_public_key,
-			date
+			date,
+			banned_at
 		FROM users
 		WHERE id = ANY($1)
 	`

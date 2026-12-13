@@ -39,3 +39,8 @@ type ChatPinRepo interface {
 	Delete(chatID, userID int) error
 	GetChatPinInfo(chatID, userID int) (*domain.ChatPinInfo, error)
 }
+
+type BlockRepo interface {
+	IsBlockedBetween(userA, userB int) (bool, error)
+	GetBlockInfo(viewerID, targetID int) (*domain.UserBlockInfo, error)
+}

@@ -49,6 +49,22 @@ func (h *ChatHandler) GetChatPresence(c *fiber.Ctx) error {
 		})
 	}
 
+	blocked, err := h.chatApp.IsBlockedBetween(session.UserID, other.ID)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "internal_error",
+			"message": "internal error",
+		})
+	}
+	if blocked {
+		return c.JSON(fiber.Map{
+			"chat_id":      chat.ID,
+			"user_id":      other.PublicID,
+			"online":       false,
+			"last_seen_at": nil,
+		})
+	}
+
 	lastSeenAt, err := h.presenceApp.GetLastSeen(other.ID)
 	if appErr, ok := err.(*domain.AppError); ok {
 		return c.Status(appErr.Status).JSON(fiber.Map{

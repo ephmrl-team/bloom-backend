@@ -1,6 +1,14 @@
 package user
 
-import "github.com/ephmrl-team/bloom-backend/internal/domain"
+import (
+	"context"
+
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
+)
+
+type PresenceCleaner interface {
+	Delete(userID int) error
+}
 
 type UserRepo interface {
 	GetByID(id int) (*domain.User, error)
@@ -11,4 +19,5 @@ type UserRepo interface {
 	GetByPublicID(id string) (*domain.User, error)
 	GetUsersByPublicIDs(ids []string) ([]domain.User, error)
 	GetUsersByIDs(ids []int) ([]domain.User, error)
+	DeleteAccount(ctx context.Context, userID int) ([]int, []int, error)
 }

@@ -99,6 +99,14 @@ func (h *ChatHandler) InviteUsersToGroup(c *fiber.Ctx) error {
 		})
 	}
 
+	groupMembers, blockErr := h.filterBlockedMembers(sessionUser.ID, groupMembers)
+	if blockErr != nil {
+		return c.Status(blockErr.Status).JSON(fiber.Map{
+			"error":   blockErr.Code,
+			"message": blockErr.Msg,
+		})
+	}
+
 	prevMembers, err := h.chatApp.GetGroupMembers(c.Context(), chat.ID)
 	if appErr, ok := err.(*domain.AppError); ok {
 		return c.Status(appErr.Status).JSON(fiber.Map{

@@ -27,5 +27,9 @@ func handleTyping(hub *types.Hub, session *domain.Session, chatID int, isTyping 
 		return
 	}
 
+	if blocked, err := hub.Chats.IsBlockedBetween(session.UserID, other.ID); err != nil || blocked {
+		return
+	}
+
 	events.SendTyping(hub, other.ID, chat.ID, session.PublicID, isTyping)
 }

@@ -324,3 +324,28 @@ func (h *Hub) Broadcast(room string, message []byte) {
 		}
 	}
 }
+
+func (h *Hub) DisconnectUser(userID int) {
+	type target struct {
+		client    *Client
+		sessionID int
+	}
+
+	h.mu.RLock()
+	targets := make([]target, 0, len(h.ClientsByUserID[userID]))
+	for client := range h.ClientsByUserID[userID] {
+		targets = append(targets, target{client: client, sessionID: client.SessionID})
+	}
+	h.mu.RUnlock()
+
+	for _, t := range targets {
+		h.CloseActiveChat(t.client)
+		h.LeaveAllRooms(t.client)
+		h.UnregisterUser(userID, t.sessionID, t.client)
+		t.client.Close()
+	}
+
+	h.mu.Lock()
+	delete(h.ActiveChats, userID)
+	h.mu.Unlock()
+}

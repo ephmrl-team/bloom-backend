@@ -159,23 +159,35 @@ func (h *ChatHandler) GetChatByID(c *fiber.Ctx) error {
 
 	online := false
 	var lastSeenAt *time.Time
+	blockedByMe := false
+	blockedByPeer := false
 
 	if other != nil {
+		if blockInfo, err := h.chatApp.GetBlockInfo(session.UserID, other.ID); err == nil && blockInfo != nil {
+			blockedByMe = blockInfo.BlockedByMe
+			blockedByPeer = blockInfo.BlockedByPeer
+		}
 		online = h.wsHub.IsInChat(other.ID, chat.ID)
 		lastSeenAt, _ = h.presenceApp.GetLastSeen(other.ID)
+		if blockedByMe || blockedByPeer {
+			online = false
+			lastSeenAt = nil
+		}
 	}
 
 	return c.JSON(fiber.Map{
-		"id":              chat.ID,
-		"type":            chat.Type,
-		"members":         chat.Members,
-		"handshake":       chat.Handshake,
-		"read_state":      readState,
-		"peer_read_state": peerReadState,
-		"online":          online,
-		"last_seen_at":    lastSeenAt,
-		"is_muted":        muteInfo.IsMuted,
-		"is_pinned":       pinInfo.IsPinned,
-		"created_at":      chat.CreatedAt,
+		"id":                 chat.ID,
+		"type":               chat.Type,
+		"members":            chat.Members,
+		"handshake":          chat.Handshake,
+		"read_state":         readState,
+		"peer_read_state":    peerReadState,
+		"online":             online,
+		"last_seen_at":       lastSeenAt,
+		"is_muted":           muteInfo.IsMuted,
+		"is_pinned":          pinInfo.IsPinned,
+		"is_blocked_by_me":   blockedByMe,
+		"is_blocked_by_peer": blockedByPeer,
+		"created_at":         chat.CreatedAt,
 	})
 }
