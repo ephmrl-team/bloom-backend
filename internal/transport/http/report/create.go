@@ -13,11 +13,9 @@ func (h *ReportHandler) Create(c *fiber.Ctx) error {
 	}
 
 	var req struct {
-		UserID    string  `json:"user_id"`
-		ChatID    *int    `json:"chat_id"`
-		MessageID *int    `json:"message_id"`
-		Reason    string  `json:"reason"`
-		Details   *string `json:"details"`
+		UserID  string  `json:"user_id"`
+		Reason  string  `json:"reason"`
+		Details *string `json:"details"`
 	}
 
 	if err := c.BodyParser(&req); err != nil {
@@ -31,8 +29,6 @@ func (h *ReportHandler) Create(c *fiber.Ctx) error {
 		c.Context(),
 		session.UserID,
 		req.UserID,
-		req.ChatID,
-		req.MessageID,
 		req.Reason,
 		req.Details,
 	); err != nil {

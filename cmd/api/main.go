@@ -96,7 +96,7 @@ func main() {
 	userApp := userapp.NewUserApp(userRepo, presenceApp, rdb)
 	chatApp := chatapp.NewChatApp(chatRepo, groupMemberRepo, messageRepo, chatMuteRepo, chatPinRepo, userBlockRepo)
 	messageApp := messageapp.NewMessageApp(messageRepo, groupMemberRepo, chatApp, userBlockRepo)
-	reportApp := reportapp.NewReportApp(reportRepo, userRepo, chatApp, messageRepo)
+	reportApp := reportapp.NewReportApp(reportRepo, userRepo)
 
 	var pushSender *apns.Client
 	var pushApp *pushapp.PushApp

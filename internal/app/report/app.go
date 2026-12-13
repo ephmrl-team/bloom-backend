@@ -8,14 +8,12 @@ import (
 )
 
 type ReportApp struct {
-	reports  ReportRepo
-	users    UserRepo
-	chats    ChatApp
-	messages MessageRepo
+	reports ReportRepo
+	users   UserRepo
 }
 
-func NewReportApp(reports ReportRepo, users UserRepo, chats ChatApp, messages MessageRepo) *ReportApp {
-	return &ReportApp{reports: reports, users: users, chats: chats, messages: messages}
+func NewReportApp(reports ReportRepo, users UserRepo) *ReportApp {
+	return &ReportApp{reports: reports, users: users}
 }
 
 type ReportRepo interface {
@@ -26,12 +24,4 @@ type ReportRepo interface {
 
 type UserRepo interface {
 	GetByPublicID(id string) (*domain.User, error)
-}
-
-type ChatApp interface {
-	GetChatByID(ctx context.Context, userID int, id int) (*domain.Chat, error)
-}
-
-type MessageRepo interface {
-	GetByID(id int) (*domain.Message, error)
 }

@@ -11,7 +11,6 @@ func (a *ReportApp) CreateReport(
 	ctx context.Context,
 	reporterID int,
 	reportedPublicID string,
-	chatID, messageID *int,
 	reason string,
 	details *string,
 ) error {
@@ -30,22 +29,6 @@ func (a *ReportApp) CreateReport(
 		return domain.InvalidRequest("cannot report yourself")
 	}
 
-	if chatID != nil {
-		if _, err := a.chats.GetChatByID(ctx, reporterID, *chatID); err != nil {
-			return err
-		}
-	}
-
-	if messageID != nil {
-		message, err := a.messages.GetByID(*messageID)
-		if err != nil {
-			return domain.NotFound("message not found")
-		}
-		if chatID == nil || message.ChatID != *chatID {
-			return domain.InvalidRequest("message does not belong to chat")
-		}
-	}
-
 	exists, err := a.reports.ExistsRecent(ctx, reporterID, reportedUser.ID, time.Now().Add(-24*time.Hour))
 	if err != nil {
 		return domain.Failed("failed to check recent reports")
@@ -57,8 +40,6 @@ func (a *ReportApp) CreateReport(
 	_, err = a.reports.Create(ctx, &domain.Report{
 		ReporterID:     reporterID,
 		ReportedUserID: reportedUser.ID,
-		ChatID:         chatID,
-		MessageID:      messageID,
 		Reason:         reason,
 		Details:        details,
 	})

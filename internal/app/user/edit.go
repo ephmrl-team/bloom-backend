@@ -43,6 +43,10 @@ func (u *UserApp) EditUser(user_id int, editedUser *domain.User) (*domain.User, 
 			return nil, domain.InvalidData("invalid username")
 		}
 
+		if domain.IsReservedUsername(editedUser.Username) {
+			return nil, domain.InvalidData("username is reserved")
+		}
+
 		existing, err := u.users.GetByUsername(editedUser.Username)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			logger.LogError(err.Error(), "user-app")

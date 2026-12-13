@@ -7,7 +7,6 @@ type ReportApp interface {
 		ctx context.Context,
 		reporterID int,
 		reportedPublicID string,
-		chatID, messageID *int,
 		reason string,
 		details *string,
 	) error
