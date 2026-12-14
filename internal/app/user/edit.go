@@ -62,10 +62,13 @@ func (u *UserApp) EditUser(user_id int, editedUser *domain.User) (*domain.User, 
 
 	if editedUser.DisplayName != nil {
 		dLen := len(*editedUser.DisplayName)
-		if dLen > 0 && dLen <= 20 {
-			user.DisplayName = editedUser.DisplayName
-		} else {
+		if dLen > 20 {
 			return nil, domain.InvalidData("invalid length of display name")
+		}
+		if dLen == 0 {
+			user.DisplayName = nil
+		} else {
+			user.DisplayName = editedUser.DisplayName
 		}
 	}
 
