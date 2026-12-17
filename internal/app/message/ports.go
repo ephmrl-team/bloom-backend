@@ -17,6 +17,7 @@ type MessageRepo interface {
 	GetChatLatestMessages(chatID, count int) ([]*domain.Message, error)
 	GetChatMessagesBefore(chatID, beforeID, count int) ([]*domain.Message, error)
 	GetByID(id int) (*domain.Message, error)
+	GetByIDs(ids []int) (map[int]*domain.Message, error)
 	GetThreadInfo(chatID int, rootIDs []int) (map[int]*domain.ThreadInfo, error)
 	GetThreadMessagesBefore(chatID, rootID, beforeID, count int) ([]*domain.Message, error)
 	GetThreadMessagesAfter(chatID, rootID, afterID, count int) ([]*domain.Message, error)

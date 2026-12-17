@@ -10,6 +10,7 @@ type PushDeviceRepo interface {
 	Upsert(device *domain.PushDevice) error
 	DeleteByTokenAndUserID(token string, userID int) error
 	DeleteByToken(token string) error
+	DeleteByTokens(tokens []string) error
 	GetByUserIDs(userIDs []int) ([]*domain.PushDevice, error)
 }
 

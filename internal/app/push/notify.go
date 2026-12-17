@@ -31,14 +31,19 @@ func (p *PushApp) NotifyNewMessage(ctx context.Context, recipientIDs []int, chat
 
 	collapseID := fmt.Sprintf("chat-%d", chatID)
 
+	failedTokens := make([]string, 0)
 	for _, device := range devices {
 		if err := p.sender.Send(ctx, device, payload, collapseID); err != nil {
 			logger.LogError(err.Error(), "push-app")
 			if p.sender.IsUnregistered(err) {
-				if deleteErr := p.devices.DeleteByToken(device.Token); deleteErr != nil {
-					logger.LogError(deleteErr.Error(), "push-app")
-				}
+				failedTokens = append(failedTokens, device.Token)
 			}
+		}
+	}
+
+	if len(failedTokens) > 0 {
+		if deleteErr := p.devices.DeleteByTokens(failedTokens); deleteErr != nil {
+			logger.LogError(deleteErr.Error(), "push-app")
 		}
 	}
 

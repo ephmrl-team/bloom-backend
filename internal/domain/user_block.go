@@ -6,6 +6,6 @@ type UserBlockState struct {
 }
 
 type UserBlockInfo struct {
-	BlockedByMe   bool `json:"is_blocked_by_me"`
-	BlockedByPeer bool `json:"is_blocked_by_peer"`
+	BlockedByMe   bool `db:"blocked_by_me" json:"is_blocked_by_me"`
+	BlockedByPeer bool `db:"blocked_by_peer" json:"is_blocked_by_peer"`
 }

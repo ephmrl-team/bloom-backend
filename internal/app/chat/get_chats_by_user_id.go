@@ -16,65 +16,131 @@ func (c *ChatApp) GetChatsByUserID(user_id int) ([]*domain.ChatWithLastMessage, 
 		return nil, domain.NotFound("chats not found")
 	}
 
-	for chat := range chats {
-		muteInfo, err := c.mutes.GetChatMuteInfo(chats[chat].ID, user_id)
-		if err != nil {
-			logger.LogError(err.Error(), "chat-app")
-		} else if muteInfo != nil {
-			chats[chat].IsMuted = muteInfo.IsMuted
-		}
+	chatIDs := make([]int, len(chats))
+	for i, chat := range chats {
+		chatIDs[i] = chat.ID
+	}
 
-		pinInfo, err := c.pins.GetChatPinInfo(chats[chat].ID, user_id)
-		if err != nil {
-			logger.LogError(err.Error(), "chat-app")
-		} else if pinInfo != nil {
-			chats[chat].IsPinned = pinInfo.IsPinned
+	mutedChatIDs, err := c.mutes.GetMutedChatIDs(user_id, chatIDs)
+	if err != nil {
+		logger.LogError(err.Error(), "chat-app")
+	} else {
+		for _, chat := range chats {
+			chat.IsMuted = mutedChatIDs[chat.ID]
 		}
+	}
 
-		if chats[chat].Type != "private" {
+	pinnedChatIDs, err := c.pins.GetPinnedChatIDs(user_id, chatIDs)
+	if err != nil {
+		logger.LogError(err.Error(), "chat-app")
+	} else {
+		for _, chat := range chats {
+			chat.IsPinned = pinnedChatIDs[chat.ID]
+		}
+	}
+
+	type privateChat struct {
+		chat   *domain.ChatWithLastMessage
+		peerID int
+	}
+
+	privateChats := make([]privateChat, 0)
+	peerSet := make(map[int]bool)
+
+	for _, chat := range chats {
+		if chat.Type != "private" {
 			continue
 		}
 
-		readInfo, err := c.messages.GetChatReadInfo(chats[chat].ID, user_id)
-		if err != nil {
-			logger.LogError(err.Error(), "chat-app")
-			continue
-		}
-
-		chats[chat].UnreadCount = readInfo.UnreadCount
-
-		for member := range chats[chat].Members {
-			if chats[chat].Members[member].ID == user_id {
-				continue
-			}
-
-			peerID := chats[chat].Members[member].ID
-			blockInfo, err := c.blocks.GetBlockInfo(user_id, peerID)
-			if err != nil {
-				logger.LogError(err.Error(), "chat-app")
-			} else if blockInfo != nil {
-				chats[chat].IsBlockedByMe = blockInfo.BlockedByMe
-				chats[chat].IsBlockedByPeer = blockInfo.BlockedByPeer
-			}
-
-			peerReadInfo, err := c.messages.GetChatReadInfo(chats[chat].ID, peerID)
-			if err != nil {
-				logger.LogError(err.Error(), "chat-app")
+		peerID := 0
+		for _, member := range chat.Members {
+			if member.ID != user_id {
+				peerID = member.ID
 				break
 			}
-
-			chats[chat].PeerLastReadMessageID = peerReadInfo.LastReadMessageID
-			chats[chat].PeerLastReadAt = peerReadInfo.LastReadAt
-			break
 		}
 
-		if readInfo.LastReadMessageID != nil {
-			lastReadMessage, err := c.messages.GetByID(*readInfo.LastReadMessageID)
-			if err != nil {
-				logger.LogError(err.Error(), "chat-app")
-				continue
+		privateChats = append(privateChats, privateChat{chat: chat, peerID: peerID})
+		if peerID != 0 {
+			peerSet[peerID] = true
+		}
+	}
+
+	if len(peerSet) > 0 {
+		peerIDs := make([]int, 0, len(peerSet))
+		for id := range peerSet {
+			peerIDs = append(peerIDs, id)
+		}
+
+		blockInfos, err := c.blocks.GetBlockInfos(user_id, peerIDs)
+		if err != nil {
+			logger.LogError(err.Error(), "chat-app")
+		} else {
+			for _, item := range privateChats {
+				if item.peerID == 0 {
+					continue
+				}
+				if blockInfo, ok := blockInfos[item.peerID]; ok && blockInfo != nil {
+					item.chat.IsBlockedByMe = blockInfo.BlockedByMe
+					item.chat.IsBlockedByPeer = blockInfo.BlockedByPeer
+				}
 			}
-			chats[chat].LastReadMessage = lastReadMessage
+		}
+	}
+
+	readChatIDs := make([]int, 0, len(privateChats)*2)
+	readUserIDs := make([]int, 0, len(privateChats)*2)
+	for _, item := range privateChats {
+		readChatIDs = append(readChatIDs, item.chat.ID)
+		readUserIDs = append(readUserIDs, user_id)
+		if item.peerID != 0 {
+			readChatIDs = append(readChatIDs, item.chat.ID)
+			readUserIDs = append(readUserIDs, item.peerID)
+		}
+	}
+
+	readInfos := map[[2]int]*domain.ChatReadInfo{}
+	if len(readChatIDs) > 0 {
+		readInfos, err = c.messages.GetChatReadInfos(readChatIDs, readUserIDs)
+		if err != nil {
+			logger.LogError(err.Error(), "chat-app")
+			readInfos = map[[2]int]*domain.ChatReadInfo{}
+		}
+	}
+
+	lastReadIDs := make([]int, 0)
+	seenLastRead := make(map[int]bool)
+	for _, item := range privateChats {
+		if readInfo, ok := readInfos[[2]int{item.chat.ID, user_id}]; ok && readInfo != nil {
+			item.chat.UnreadCount = readInfo.UnreadCount
+			if readInfo.LastReadMessageID != nil && !seenLastRead[*readInfo.LastReadMessageID] {
+				seenLastRead[*readInfo.LastReadMessageID] = true
+				lastReadIDs = append(lastReadIDs, *readInfo.LastReadMessageID)
+			}
+		}
+
+		if item.peerID != 0 {
+			if peerReadInfo, ok := readInfos[[2]int{item.chat.ID, item.peerID}]; ok && peerReadInfo != nil {
+				item.chat.PeerLastReadMessageID = peerReadInfo.LastReadMessageID
+				item.chat.PeerLastReadAt = peerReadInfo.LastReadAt
+			}
+		}
+	}
+
+	if len(lastReadIDs) > 0 {
+		lastReadMessages, err := c.messages.GetByIDs(lastReadIDs)
+		if err != nil {
+			logger.LogError(err.Error(), "chat-app")
+		} else {
+			for _, item := range privateChats {
+				readInfo, ok := readInfos[[2]int{item.chat.ID, user_id}]
+				if !ok || readInfo == nil || readInfo.LastReadMessageID == nil {
+					continue
+				}
+				if message, ok := lastReadMessages[*readInfo.LastReadMessageID]; ok {
+					item.chat.LastReadMessage = message
+				}
+			}
 		}
 	}
 

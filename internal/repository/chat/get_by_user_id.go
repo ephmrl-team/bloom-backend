@@ -6,6 +6,7 @@ import (
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
+	"github.com/lib/pq"
 )
 
 func (r *ChatRepo) GetByUserID(userID int) ([]*domain.ChatWithLastMessage, error) {
@@ -38,6 +39,10 @@ func (r *ChatRepo) GetByUserID(userID int) ([]*domain.ChatWithLastMessage, error
 	defer rows.Close()
 
 	chats := make([]*domain.ChatWithLastMessage, 0)
+	rawMembersByChat := make(map[int][]domain.Member)
+	memberIDs := make([]int, 0)
+	seenMember := make(map[int]bool)
+	chatIDs := make([]int, 0)
 
 	for rows.Next() {
 		var chat domain.ChatWithLastMessage
@@ -61,15 +66,15 @@ func (r *ChatRepo) GetByUserID(userID int) ([]*domain.ChatWithLastMessage, error
 				}
 			}
 
-			chat.Members = make([]domain.User, 0, len(rawMembers))
-
+			rawMembersByChat[chat.ID] = rawMembers
 			for _, m := range rawMembers {
-				user, err := r.userRepo.GetByID(m.ID)
-				if err != nil {
-					continue
+				if !seenMember[m.ID] {
+					seenMember[m.ID] = true
+					memberIDs = append(memberIDs, m.ID)
 				}
-				chat.Members = append(chat.Members, *user)
 			}
+
+			chat.Members = make([]domain.User, 0, len(rawMembers))
 
 			if len(handshakeJSON) > 0 {
 				var hs domain.Handshake
@@ -79,23 +84,86 @@ func (r *ChatRepo) GetByUserID(userID int) ([]*domain.ChatWithLastMessage, error
 			}
 		}
 
-		var msg domain.Message
-		err = r.db.QueryRow(`
-			SELECT id, version, ciphertext, nonce, salt, chat_id, reply_to, thread_root_id
-			FROM messages
-			WHERE chat_id = $1
-			ORDER BY id DESC
-			LIMIT 1
-		`, chat.ID).Scan(
-			&msg.ID, &msg.Version, &msg.Ciphertext, &msg.Nonce, &msg.Salt, &msg.ChatID, &msg.ReplyTo, &msg.ThreadRootID,
-		)
-
-		if err == nil {
-			chat.LastMessage = &msg
-		}
-
 		chats = append(chats, &chat)
+		chatIDs = append(chatIDs, chat.ID)
 	}
 
-	return chats, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+
+	if len(chats) == 0 {
+		return chats, nil
+	}
+
+	if len(memberIDs) > 0 {
+		users, err := r.userRepo.GetUsersByIDs(memberIDs)
+		if err != nil {
+			return nil, err
+		}
+
+		usersByID := make(map[int]domain.User, len(users))
+		for _, user := range users {
+			usersByID[user.ID] = user
+		}
+
+		for _, chat := range chats {
+			if chat.Type != "private" {
+				continue
+			}
+			for _, m := range rawMembersByChat[chat.ID] {
+				if user, ok := usersByID[m.ID]; ok {
+					chat.Members = append(chat.Members, user)
+				}
+			}
+		}
+	}
+
+	msgStart := time.Now()
+	msgRows, err := r.db.Query(`
+		SELECT DISTINCT ON (chat_id)
+			id, version, ciphertext, nonce, salt, chat_id, reply_to, thread_root_id
+		FROM messages
+		WHERE chat_id = ANY($1)
+		ORDER BY chat_id, id DESC
+	`, pq.Array(chatIDs))
+
+	metrics.ObserveDB("chats_get_last_messages", time.Since(msgStart), err)
+
+	if err != nil {
+		return nil, err
+	}
+	defer msgRows.Close()
+
+	lastMessages := make(map[int]*domain.Message, len(chatIDs))
+	for msgRows.Next() {
+		var msg domain.Message
+		if err := msgRows.Scan(
+			&msg.ID,
+			&msg.Version,
+			&msg.Ciphertext,
+			&msg.Nonce,
+			&msg.Salt,
+			&msg.ChatID,
+			&msg.ReplyTo,
+			&msg.ThreadRootID,
+		); err != nil {
+			return nil, err
+		}
+		message := msg
+		lastMessages[msg.ChatID] = &message
+	}
+
+	if err := msgRows.Err(); err != nil {
+		return nil, err
+	}
+
+	for _, chat := range chats {
+		if msg, ok := lastMessages[chat.ID]; ok {
+			chat.LastMessage = msg
+		}
+	}
+
+	return chats, nil
 }

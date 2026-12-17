@@ -2,7 +2,6 @@ package user
 
 import (
 	"context"
-	"database/sql"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
@@ -116,34 +115,58 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 		return nil, nil, err
 	}
 
-	for _, chatID := range creatorChatIDs {
-		var newCreatorID int
-		err := tx.QueryRowContext(ctx, `
-			SELECT member_id FROM group_members
-			WHERE chat_id = $1
-			ORDER BY joined_at ASC
-			LIMIT 1
-		`, chatID).Scan(&newCreatorID)
-		if err == sql.ErrNoRows {
-			if _, err := tx.ExecContext(ctx, `DELETE FROM messages WHERE chat_id = $1`, chatID); err != nil {
-				metrics.ObserveDB("user_delete_account", time.Since(start), err)
-				return nil, nil, err
-			}
-			if _, err := tx.ExecContext(ctx, `DELETE FROM group_encrypted_keys WHERE chat_id = $1`, chatID); err != nil {
-				metrics.ObserveDB("user_delete_account", time.Since(start), err)
-				return nil, nil, err
-			}
-			if _, err := tx.ExecContext(ctx, `DELETE FROM chats WHERE id = $1`, chatID); err != nil {
-				metrics.ObserveDB("user_delete_account", time.Since(start), err)
-				return nil, nil, err
-			}
-			continue
-		}
-		if err != nil {
+	if len(creatorChatIDs) > 0 {
+		chatIDs := pq.Array(creatorChatIDs)
+
+		if _, err := tx.ExecContext(ctx, `
+			DELETE FROM messages
+			WHERE chat_id = ANY($1)
+			  AND NOT EXISTS (
+				SELECT 1 FROM group_members gm WHERE gm.chat_id = messages.chat_id
+			  )
+		`, chatIDs); err != nil {
 			metrics.ObserveDB("user_delete_account", time.Since(start), err)
 			return nil, nil, err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE group_members SET role = 'creator' WHERE chat_id = $1 AND member_id = $2`, chatID, newCreatorID); err != nil {
+
+		if _, err := tx.ExecContext(ctx, `
+			DELETE FROM group_encrypted_keys
+			WHERE chat_id = ANY($1)
+			  AND NOT EXISTS (
+				SELECT 1 FROM group_members gm WHERE gm.chat_id = group_encrypted_keys.chat_id
+			  )
+		`, chatIDs); err != nil {
+			metrics.ObserveDB("user_delete_account", time.Since(start), err)
+			return nil, nil, err
+		}
+
+		if _, err := tx.ExecContext(ctx, `
+			DELETE FROM chats c
+			WHERE c.id = ANY($1)
+			  AND NOT EXISTS (
+				SELECT 1 FROM group_members gm WHERE gm.chat_id = c.id
+			  )
+		`, chatIDs); err != nil {
+			metrics.ObserveDB("user_delete_account", time.Since(start), err)
+			return nil, nil, err
+		}
+
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE group_members gm
+			SET role = 'creator'
+			FROM (
+				SELECT DISTINCT ON (chat_id) chat_id, member_id
+				FROM group_members
+				WHERE chat_id = ANY($1)
+				ORDER BY chat_id, joined_at ASC
+			) picked
+			WHERE gm.chat_id = picked.chat_id
+			  AND gm.member_id = picked.member_id
+			  AND NOT EXISTS (
+				SELECT 1 FROM group_members c
+				WHERE c.chat_id = picked.chat_id AND c.role = 'creator'
+			  )
+		`, chatIDs); err != nil {
 			metrics.ObserveDB("user_delete_account", time.Since(start), err)
 			return nil, nil, err
 		}

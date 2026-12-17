@@ -333,20 +333,23 @@ func (h *ChatHandler) createPrivateChat(c *fiber.Ctx, sessionUser *domain.User) 
 }
 
 func (h *ChatHandler) filterBlockedMembers(ownerID int, members []domain.GroupMember) ([]domain.GroupMember, *domain.AppError) {
+	memberIDs := make([]int, 0, len(members))
+	for _, member := range members {
+		if member.MemberID != ownerID {
+			memberIDs = append(memberIDs, member.MemberID)
+		}
+	}
+
+	blockedIDs, err := h.chatApp.GetBlockedUserIDs(ownerID, memberIDs)
+	if err != nil {
+		return nil, domain.Failed("failed to check block state")
+	}
+
 	filtered := make([]domain.GroupMember, 0, len(members))
 	for _, member := range members {
-		if member.MemberID == ownerID {
+		if member.MemberID == ownerID || !blockedIDs[member.MemberID] {
 			filtered = append(filtered, member)
-			continue
 		}
-		blocked, err := h.chatApp.IsBlockedBetween(ownerID, member.MemberID)
-		if err != nil {
-			return nil, domain.Failed("failed to check block state")
-		}
-		if blocked {
-			continue
-		}
-		filtered = append(filtered, member)
 	}
 	return filtered, nil
 }

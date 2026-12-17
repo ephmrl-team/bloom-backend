@@ -43,12 +43,27 @@ func (r *ChatRepo) GetByID(id int) (*domain.Chat, error) {
 
 		chat.Members = make([]domain.User, 0, len(rawMembers))
 
-		for _, m := range rawMembers {
-			user, err := r.userRepo.GetByID(m.ID)
-			if err != nil {
-				continue
+		if len(rawMembers) > 0 {
+			ids := make([]int, len(rawMembers))
+			for i, m := range rawMembers {
+				ids[i] = m.ID
 			}
-			chat.Members = append(chat.Members, *user)
+
+			users, err := r.userRepo.GetUsersByIDs(ids)
+			if err != nil {
+				return nil, err
+			}
+
+			usersByID := make(map[int]domain.User, len(users))
+			for _, user := range users {
+				usersByID[user.ID] = user
+			}
+
+			for _, m := range rawMembers {
+				if user, ok := usersByID[m.ID]; ok {
+					chat.Members = append(chat.Members, user)
+				}
+			}
 		}
 
 		if len(handshakeJSON) > 0 {
