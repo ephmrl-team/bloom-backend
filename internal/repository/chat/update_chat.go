@@ -51,6 +51,9 @@ func (r *ChatRepo) UpdateChat(chat *domain.Chat) error {
 	duration := time.Since(start)
 
 	metrics.ObserveDB("chat_update", duration, dbErr)
+	if dbErr == nil {
+		r.cache.Bump(nil, "chat", "")
+	}
 
 	return dbErr
 }

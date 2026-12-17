@@ -26,6 +26,7 @@ type ChatApp interface {
 	GetChatPinInfo(ctx context.Context, user_id, chatID int) (*domain.ChatPinInfo, error)
 	IsBlockedBetween(userA, userB int) (bool, error)
 	GetBlockInfo(viewerID, targetID int) (*domain.UserBlockInfo, error)
+	GetBlockedUserIDs(userA int, userIDs []int) (map[int]bool, error)
 }
 
 type MessageApp interface {

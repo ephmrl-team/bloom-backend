@@ -1,16 +1,19 @@
 package message
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/cache"
 )
 
 func (r *MessageRepo) GetChatLastReadMessage(chatID, userID int) (*domain.Message, error) {
-	var message domain.Message
+	return cache.Remember(nil, r.cache, "chatdata", chatDataScope(chatID), "last_read_message:"+strconv.Itoa(userID), cache.DefaultTTL, func() (*domain.Message, error) {
+		var message domain.Message
 
-	query := `SELECT
+		query := `SELECT
 		m.id,
 		m.version,
 		m.ciphertext,
@@ -23,17 +26,18 @@ func (r *MessageRepo) GetChatLastReadMessage(chatID, userID int) (*domain.Messag
 	JOIN messages m ON m.id = s.last_read_message_id
 	WHERE s.chat_id = $1 AND s.user_id = $2`
 
-	start := time.Now()
+		start := time.Now()
 
-	err := r.db.Get(&message, query, chatID, userID)
+		err := r.db.Get(&message, query, chatID, userID)
 
-	duration := time.Since(start)
+		duration := time.Since(start)
 
-	metrics.ObserveDB("message_get_chat_last_read", duration, err)
+		metrics.ObserveDB("message_get_chat_last_read", duration, err)
 
-	if err != nil {
-		return nil, err
-	}
+		if err != nil {
+			return nil, err
+		}
 
-	return &message, nil
+		return &message, nil
+	})
 }

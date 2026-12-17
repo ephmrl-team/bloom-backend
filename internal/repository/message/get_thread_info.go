@@ -1,10 +1,14 @@
 package message
 
 import (
+	"sort"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/cache"
 	"github.com/lib/pq"
 )
 
@@ -13,9 +17,24 @@ func (r *MessageRepo) GetThreadInfo(chatID int, rootIDs []int) (map[int]*domain.
 		return map[int]*domain.ThreadInfo{}, nil
 	}
 
-	start := time.Now()
+	sorted := append([]int(nil), rootIDs...)
+	sort.Ints(sorted)
+	unique := make([]int, 0, len(sorted))
+	for _, id := range sorted {
+		if len(unique) == 0 || unique[len(unique)-1] != id {
+			unique = append(unique, id)
+		}
+	}
+	parts := make([]string, len(unique))
+	for i, id := range unique {
+		parts[i] = strconv.Itoa(id)
+	}
+	name := "threads:" + strings.Join(parts, ",")
 
-	rows, err := r.db.Query(`
+	threads, err := cache.Remember(nil, r.cache, "chatdata", chatDataScope(chatID), name, cache.DefaultTTL, func() (*map[int]*domain.ThreadInfo, error) {
+		start := time.Now()
+
+		rows, err := r.db.Query(`
 	SELECT
 		thread_root_id,
 		COUNT(*),
@@ -25,28 +44,37 @@ func (r *MessageRepo) GetThreadInfo(chatID int, rootIDs []int) (map[int]*domain.
 	GROUP BY thread_root_id
 	`, chatID, pq.Array(rootIDs))
 
-	duration := time.Since(start)
+		duration := time.Since(start)
 
-	metrics.ObserveDB("messages_get_thread_info", duration, err)
+		metrics.ObserveDB("messages_get_thread_info", duration, err)
 
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	threads := make(map[int]*domain.ThreadInfo, len(rootIDs))
-	for rows.Next() {
-		var thread domain.ThreadInfo
-		err := rows.Scan(
-			&thread.RootID,
-			&thread.ReplyCount,
-			&thread.LastReplyID,
-		)
 		if err != nil {
 			return nil, err
 		}
-		threads[thread.RootID] = &thread
-	}
+		defer rows.Close()
 
-	return threads, rows.Err()
+		threads := make(map[int]*domain.ThreadInfo, len(rootIDs))
+		for rows.Next() {
+			var thread domain.ThreadInfo
+			err := rows.Scan(
+				&thread.RootID,
+				&thread.ReplyCount,
+				&thread.LastReplyID,
+			)
+			if err != nil {
+				return nil, err
+			}
+			threads[thread.RootID] = &thread
+		}
+
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+
+		return &threads, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return *threads, nil
 }

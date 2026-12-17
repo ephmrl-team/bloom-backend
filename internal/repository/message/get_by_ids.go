@@ -1,0 +1,104 @@
+package message
+
+import (
+	"strconv"
+	"time"
+
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/cache"
+	"github.com/lib/pq"
+)
+
+func (r *MessageRepo) GetByIDs(ids []int) (map[int]*domain.Message, error) {
+	result := make(map[int]*domain.Message, len(ids))
+	if len(ids) == 0 {
+		return result, nil
+	}
+
+	unique := make([]int, 0, len(ids))
+	seen := make(map[int]bool, len(ids))
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			unique = append(unique, id)
+		}
+	}
+
+	version, err := r.cache.Version(nil, "message", "")
+	if err != nil {
+		return r.getByIDsFromDB(unique)
+	}
+
+	keys := make([]string, len(unique))
+	for i, id := range unique {
+		keys[i] = r.cache.Key("message", "", "id:"+strconv.Itoa(id), version)
+	}
+
+	raw, hits, err := r.cache.GetMany(nil, keys)
+	if err != nil {
+		return r.getByIDsFromDB(unique)
+	}
+
+	missing := make([]int, 0)
+	for i, id := range unique {
+		if hits[i] {
+			if message, err := cache.Decode[domain.Message](raw[i]); err == nil {
+				result[message.ID] = &message
+				continue
+			}
+		}
+		missing = append(missing, id)
+	}
+
+	if len(missing) == 0 {
+		return result, nil
+	}
+
+	messages, err := r.getByIDsFromDB(missing)
+	if err != nil {
+		return nil, err
+	}
+
+	items := make(map[string]any, len(messages))
+	for id, message := range messages {
+		result[id] = message
+		items[r.cache.Key("message", "", "id:"+strconv.Itoa(id), version)] = message
+	}
+	if err := r.cache.SetMany(nil, items, cache.DefaultTTL); err != nil {
+		metrics.ObserveCache("message_get_by_ids_set", err)
+	}
+
+	return result, nil
+}
+
+func (r *MessageRepo) getByIDsFromDB(ids []int) (map[int]*domain.Message, error) {
+	result := make(map[int]*domain.Message, len(ids))
+
+	query := `SELECT
+		id,
+		version,
+		ciphertext,
+		nonce,
+		salt,
+		chat_id,
+		reply_to,
+		thread_root_id
+	FROM messages WHERE id = ANY($1)`
+
+	messages := make([]domain.Message, 0, len(ids))
+
+	start := time.Now()
+	err := r.db.Select(&messages, query, pq.Array(ids))
+	metrics.ObserveDB("messages_get_by_ids", time.Since(start), err)
+	if err != nil {
+		return nil, err
+	}
+
+	for i := range messages {
+		message := messages[i]
+		result[message.ID] = &message
+	}
+
+	return result, nil
+}

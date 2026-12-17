@@ -9,17 +9,17 @@ func (m *MessageApp) buildMessagesWithReply(chatID int, messages []*domain.Messa
 	result := make([]*domain.MessageWithReply, len(messages))
 	rootIDs := make([]int, 0, len(messages))
 	seen := make(map[int]bool, len(messages))
+	replyIDs := make([]int, 0)
+	seenReply := make(map[int]bool)
 
 	for i, msg := range messages {
 		messageWithReply := &domain.MessageWithReply{
 			Message: *msg,
 		}
 
-		if msg.ReplyTo != nil {
-			replyToMessage, err := m.messages.GetByID(*msg.ReplyTo)
-			if err == nil && replyToMessage != nil && replyToMessage.ChatID == msg.ChatID {
-				messageWithReply.ReplyToMessage = replyToMessage
-			}
+		if msg.ReplyTo != nil && !seenReply[*msg.ReplyTo] {
+			seenReply[*msg.ReplyTo] = true
+			replyIDs = append(replyIDs, *msg.ReplyTo)
 		}
 
 		rootID := msg.ID
@@ -33,6 +33,23 @@ func (m *MessageApp) buildMessagesWithReply(chatID int, messages []*domain.Messa
 		}
 
 		result[i] = messageWithReply
+	}
+
+	if len(replyIDs) > 0 {
+		replyMessages, err := m.messages.GetByIDs(replyIDs)
+		if err != nil {
+			logger.LogError(err.Error(), "message-app")
+		} else {
+			for i, msg := range messages {
+				if msg.ReplyTo == nil {
+					continue
+				}
+				replyToMessage, ok := replyMessages[*msg.ReplyTo]
+				if ok && replyToMessage != nil && replyToMessage.ChatID == msg.ChatID {
+					result[i].ReplyToMessage = replyToMessage
+				}
+			}
+		}
 	}
 
 	threads, err := m.messages.GetThreadInfo(chatID, rootIDs)

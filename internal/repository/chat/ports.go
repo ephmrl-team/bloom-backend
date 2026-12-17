@@ -3,5 +3,5 @@ package chat
 import "github.com/ephmrl-team/bloom-backend/internal/domain"
 
 type UserRepo interface {
-	GetByID(id int) (*domain.User, error)
+	GetUsersByIDs(ids []int) ([]domain.User, error)
 }

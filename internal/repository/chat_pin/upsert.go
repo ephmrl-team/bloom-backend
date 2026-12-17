@@ -28,5 +28,6 @@ func (r *ChatPinRepo) Upsert(chatID, userID int) (*domain.ChatPinState, error) {
 		return nil, err
 	}
 
+	r.cache.Bump(nil, "pin", "")
 	return &state, nil
 }

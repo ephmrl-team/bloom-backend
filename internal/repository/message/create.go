@@ -40,6 +40,7 @@ func (r *MessageRepo) Create(message *domain.Message) (*domain.Message, bool, er
 		&created.ClientMessageID,
 	)
 	if err == nil {
+		r.bumpChatData(message.ChatID)
 		return &created, false, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {

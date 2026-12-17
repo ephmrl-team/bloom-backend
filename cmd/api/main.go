@@ -23,6 +23,7 @@ import (
 	"github.com/ephmrl-team/bloom-backend/internal/config"
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/apns"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/cache"
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
 	"github.com/ephmrl-team/bloom-backend/internal/redis"
 	"github.com/ephmrl-team/bloom-backend/internal/repository"
@@ -72,18 +73,19 @@ func main() {
 	}
 
 	metrics.Init()
+	cacheClient := cache.New(rdb)
 
-	userRepo := userrepo.NewUserRepo(db)
-	userBlockRepo := userblockrepo.NewUserBlockRepo(db)
+	userRepo := userrepo.NewUserRepo(db, cacheClient)
+	userBlockRepo := userblockrepo.NewUserBlockRepo(db, cacheClient)
 	reportRepo := reportrepo.NewReportRepo(db)
-	chatRepo := chatrepo.NewChatRepo(db, userRepo)
-	chatMuteRepo := chatmuterepo.NewChatMuteRepo(db)
-	chatPinRepo := chatpinrepo.NewChatPinRepo(db)
-	messageRepo := messagerepo.NewMessageRepo(db)
-	groupMemberRepo := groupmemberrepo.NewGroupMemberRepo(db)
-	sessionRepo := sessionrepo.NewSessionRepo(db, userRepo)
-	keysRepo := keysrepo.NewKeysRepo(db)
-	pushDeviceRepo := pushdevicerepo.NewPushDeviceRepo(db)
+	chatRepo := chatrepo.NewChatRepo(db, userRepo, cacheClient)
+	chatMuteRepo := chatmuterepo.NewChatMuteRepo(db, cacheClient)
+	chatPinRepo := chatpinrepo.NewChatPinRepo(db, cacheClient)
+	messageRepo := messagerepo.NewMessageRepo(db, cacheClient)
+	groupMemberRepo := groupmemberrepo.NewGroupMemberRepo(db, cacheClient)
+	sessionRepo := sessionrepo.NewSessionRepo(db, userRepo, cacheClient)
+	keysRepo := keysrepo.NewKeysRepo(db, cacheClient)
+	pushDeviceRepo := pushdevicerepo.NewPushDeviceRepo(db, cacheClient)
 	jwtSvc := authservice.NewJWTService(cfg.JWT.Secret)
 	tokenSvc := authservice.NewTokenService(jwtSvc)
 

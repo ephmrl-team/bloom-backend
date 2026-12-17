@@ -1,61 +1,52 @@
 package chat
 
 import (
-	"encoding/json"
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/cache"
 )
 
 func (r *ChatRepo) GetByID(id int) (*domain.Chat, error) {
-	var chat domain.Chat
-	var membersJSON []byte
-	var handshakeJSON []byte
-	var titlePtr *string
+	row, err := cache.Remember(nil, r.cache, "chat", "", "id:"+strconv.Itoa(id), cache.DefaultTTL, func() (*cachedChatRow, error) {
+		query := `SELECT id, members, handshake, type, title, created_at FROM chats WHERE id=$1`
 
-	query := `SELECT id, members, handshake, type, title, created_at FROM chats WHERE id=$1`
+		var row cachedChatRow
+		var titlePtr *string
+		var membersJSON []byte
+		var handshakeJSON []byte
 
-	start := time.Now()
+		start := time.Now()
+		err := r.db.QueryRow(query, id).Scan(&row.ID, &membersJSON, &handshakeJSON, &row.Type, &titlePtr, &row.CreatedAt)
+		metrics.ObserveDB("chat_get_by_id", time.Since(start), err)
 
-	err := r.db.QueryRow(query, id).Scan(&chat.ID, &membersJSON, &handshakeJSON, &chat.Type, &titlePtr, &chat.CreatedAt)
+		if err != nil {
+			return nil, err
+		}
 
-	duration := time.Since(start)
-
-	metrics.ObserveDB("chat_get_by_id", duration, err)
-
+		if titlePtr != nil {
+			row.Title = *titlePtr
+		}
+		row.Members = membersJSON
+		row.Handshake = handshakeJSON
+		return &row, nil
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	if titlePtr != nil {
-		chat.Title = *titlePtr
+	chat := domain.Chat{
+		ID:        row.ID,
+		Type:      row.Type,
+		Title:     row.Title,
+		CreatedAt: row.CreatedAt,
 	}
 
 	if chat.Type == "private" {
-		var rawMembers []domain.Member
-
-		if len(membersJSON) > 0 {
-			if err := json.Unmarshal(membersJSON, &rawMembers); err != nil {
-				return nil, err
-			}
-		}
-
-		chat.Members = make([]domain.User, 0, len(rawMembers))
-
-		for _, m := range rawMembers {
-			user, err := r.userRepo.GetByID(m.ID)
-			if err != nil {
-				continue
-			}
-			chat.Members = append(chat.Members, *user)
-		}
-
-		if len(handshakeJSON) > 0 {
-			var hs domain.Handshake
-			if err := json.Unmarshal(handshakeJSON, &hs); err == nil {
-				chat.Handshake = &hs
-			}
+		if err := r.resolveMembers(row.Members, row.Handshake, &chat); err != nil {
+			return nil, err
 		}
 	}
 

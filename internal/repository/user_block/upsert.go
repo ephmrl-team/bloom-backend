@@ -16,5 +16,8 @@ func (r *UserBlockRepo) Upsert(blockerID, blockedID int) error {
 	start := time.Now()
 	_, err := r.db.Exec(query, blockerID, blockedID)
 	metrics.ObserveDB("user_block_upsert", time.Since(start), err)
+	if err == nil {
+		r.cache.Bump(nil, "block", "")
+	}
 	return err
 }

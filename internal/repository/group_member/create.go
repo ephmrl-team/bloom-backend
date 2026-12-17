@@ -3,6 +3,8 @@ package groupmember
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
@@ -63,6 +65,9 @@ func (r *GroupMemberRepo) Create(ctx context.Context, chatID int, invitedByID in
 
 	duration := time.Since(start)
 	metrics.ObserveDB("group_member_create", duration, err)
+	if err == nil {
+		r.cache.Bump(ctx, "group", "")
+	}
 
 	return err
 }
@@ -86,26 +91,8 @@ func (r *GroupMemberRepo) CreateMany(ctx context.Context, chatID int, invitedByI
 		}
 	}()
 
-	memberQuery := `
-		INSERT INTO group_members (chat_id, member_id, invited_by_id, handshake, role)
-		VALUES ($1, $2, $3, $4, $5)
-	`
-	keyQuery := `
-		INSERT INTO group_encrypted_keys (chat_id, member_id, version, ciphertext, nonce, salt)
-		VALUES ($1, $2, $3, $4, $5, $6)
-	`
-
-	stmtMember, err := tx.PrepareContext(ctx, memberQuery)
-	if err != nil {
-		return err
-	}
-	defer stmtMember.Close()
-
-	stmtKey, err := tx.PrepareContext(ctx, keyQuery)
-	if err != nil {
-		return err
-	}
-	defer stmtKey.Close()
+	memberPlaceholders := make([]string, 0, len(members))
+	memberArgs := make([]any, 0, len(members)*5)
 
 	for i := range members {
 		member := &members[i]
@@ -121,12 +108,24 @@ func (r *GroupMemberRepo) CreateMany(ctx context.Context, chatID int, invitedByI
 			role = member.Role
 		}
 
-		_, err = stmtMember.ExecContext(ctx, chatID, member.MemberID, invitedByID, handshakeJSON, role)
-		if err != nil {
-			return err
-		}
+		base := len(memberArgs)
+		memberPlaceholders = append(memberPlaceholders, fmt.Sprintf("($%d,$%d,$%d,$%d,$%d)", base+1, base+2, base+3, base+4, base+5))
+		memberArgs = append(memberArgs, chatID, member.MemberID, invitedByID, handshakeJSON, role)
+	}
 
-		_, err = stmtKey.ExecContext(ctx,
+	memberQuery := `INSERT INTO group_members (chat_id, member_id, invited_by_id, handshake, role) VALUES ` + strings.Join(memberPlaceholders, ",")
+	if _, err = tx.ExecContext(ctx, memberQuery, memberArgs...); err != nil {
+		return err
+	}
+
+	keyPlaceholders := make([]string, 0, len(members))
+	keyArgs := make([]any, 0, len(members)*6)
+
+	for i := range members {
+		member := &members[i]
+		base := len(keyArgs)
+		keyPlaceholders = append(keyPlaceholders, fmt.Sprintf("($%d,$%d,$%d,$%d,$%d,$%d)", base+1, base+2, base+3, base+4, base+5, base+6))
+		keyArgs = append(keyArgs,
 			chatID,
 			member.MemberID,
 			member.EncryptedGroupKey.Version,
@@ -134,15 +133,20 @@ func (r *GroupMemberRepo) CreateMany(ctx context.Context, chatID int, invitedByI
 			member.EncryptedGroupKey.Nonce,
 			member.EncryptedGroupKey.Salt,
 		)
-		if err != nil {
-			return err
-		}
+	}
+
+	keyQuery := `INSERT INTO group_encrypted_keys (chat_id, member_id, version, ciphertext, nonce, salt) VALUES ` + strings.Join(keyPlaceholders, ",")
+	if _, err = tx.ExecContext(ctx, keyQuery, keyArgs...); err != nil {
+		return err
 	}
 
 	err = tx.Commit()
 
 	duration := time.Since(start)
 	metrics.ObserveDB("group_member_create_many", duration, err)
+	if err == nil {
+		r.cache.Bump(ctx, "group", "")
+	}
 
 	return err
 }

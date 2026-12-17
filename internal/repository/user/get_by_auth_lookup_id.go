@@ -5,24 +5,23 @@ import (
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/cache"
 )
 
 func (r *UserRepo) GetByAuthLookupID(authLookupID string) (*domain.User, error) {
-	var user domain.User
+	return cache.Remember(nil, r.cache, "user", "", "auth:"+authLookupID, cache.DefaultTTL, func() (*domain.User, error) {
+		var user domain.User
 
-	query := `SELECT id, public_id, auth_lookup_id, username, display_name, description, ml_kem_public_key, ecdh_public_key, ed_public_key, date, banned_at FROM users WHERE auth_lookup_id = $1`
+		query := `SELECT id, public_id, auth_lookup_id, username, display_name, description, ml_kem_public_key, ecdh_public_key, ed_public_key, date, banned_at FROM users WHERE auth_lookup_id = $1`
 
-	start := time.Now()
+		start := time.Now()
+		err := r.db.Get(&user, query, authLookupID)
+		metrics.ObserveDB("user_get_by_auth_lookup_id", time.Since(start), err)
 
-	err := r.db.Get(&user, query, authLookupID)
+		if err != nil {
+			return nil, err
+		}
 
-	duration := time.Since(start)
-
-	metrics.ObserveDB("user_get_by_id", duration, err)
-
-	if err != nil {
-		return nil, err
-	}
-
-	return &user, nil
+		return &user, nil
+	})
 }

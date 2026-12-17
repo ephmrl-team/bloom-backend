@@ -27,5 +27,6 @@ func (r *UserRepo) Create(user *domain.User) (*domain.User, error) {
 		return nil, err
 	}
 
+	r.invalidateUsers()
 	return &created, nil
 }

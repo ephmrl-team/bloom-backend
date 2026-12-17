@@ -63,15 +63,28 @@ func (r *ChatRepo) Create(chat *domain.RawChat) (*domain.Chat, error) {
 			}
 		}
 
-		for _, m := range rawMembers {
-			user, err := r.userRepo.GetByID(m.ID)
-			if err != nil {
-				continue
+		if len(rawMembers) > 0 {
+			ids := make([]int, len(rawMembers))
+			for i, m := range rawMembers {
+				ids[i] = m.ID
 			}
 
-			created.Members = append(created.Members, *user)
+			users, err := r.userRepo.GetUsersByIDs(ids)
+			if err == nil {
+				usersByID := make(map[int]domain.User, len(users))
+				for _, user := range users {
+					usersByID[user.ID] = user
+				}
+
+				for _, m := range rawMembers {
+					if user, ok := usersByID[m.ID]; ok {
+						created.Members = append(created.Members, user)
+					}
+				}
+			}
 		}
 	}
 
+	r.cache.Bump(nil, "chat", "")
 	return &created, nil
 }
