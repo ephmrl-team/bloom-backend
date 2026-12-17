@@ -29,5 +29,6 @@ func (r *UserRepo) Edit(user *domain.User) error {
 		return err
 	}
 
+	r.invalidateUsers()
 	return nil
 }

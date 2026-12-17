@@ -27,5 +27,6 @@ func (r *UserRepo) UpdatePublicKeys(userID int, kyber, ecdh, ed string) error {
 		return err
 	}
 
+	r.invalidateUsers()
 	return nil
 }

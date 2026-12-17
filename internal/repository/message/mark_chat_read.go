@@ -40,5 +40,6 @@ func (r *MessageRepo) MarkChatRead(chatID, userID, lastReadMessageID int, readAt
 		return nil, err
 	}
 
+	r.bumpChatData(chatID)
 	return &state, nil
 }

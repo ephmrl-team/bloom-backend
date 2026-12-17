@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
@@ -56,6 +57,28 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 		return nil, nil, err
 	}
 	rows.Close()
+
+	readStateRows, err := tx.QueryContext(ctx, `SELECT DISTINCT chat_id FROM chat_read_state WHERE user_id = $1`, userID)
+	if err != nil {
+		metrics.ObserveDB("user_delete_account", time.Since(start), err)
+		return nil, nil, err
+	}
+	userReadStateChatIDs := []int{}
+	for readStateRows.Next() {
+		var chatID int
+		if err := readStateRows.Scan(&chatID); err != nil {
+			readStateRows.Close()
+			metrics.ObserveDB("user_delete_account", time.Since(start), err)
+			return nil, nil, err
+		}
+		userReadStateChatIDs = append(userReadStateChatIDs, chatID)
+	}
+	if err := readStateRows.Err(); err != nil {
+		readStateRows.Close()
+		metrics.ObserveDB("user_delete_account", time.Since(start), err)
+		return nil, nil, err
+	}
+	readStateRows.Close()
 
 	if len(deletedChatIDs) > 0 {
 		chatIDs := pq.Array(deletedChatIDs)
@@ -172,6 +195,31 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 		}
 	}
 
+	sessionRows, err := tx.QueryContext(ctx, `SELECT id, token FROM sessions WHERE user_id = $1`, userID)
+	if err != nil {
+		metrics.ObserveDB("user_delete_account", time.Since(start), err)
+		return nil, nil, err
+	}
+	deletedSessionIDs := []int{}
+	deletedSessionTokens := []string{}
+	for sessionRows.Next() {
+		var sessionID int
+		var token string
+		if err := sessionRows.Scan(&sessionID, &token); err != nil {
+			sessionRows.Close()
+			metrics.ObserveDB("user_delete_account", time.Since(start), err)
+			return nil, nil, err
+		}
+		deletedSessionIDs = append(deletedSessionIDs, sessionID)
+		deletedSessionTokens = append(deletedSessionTokens, token)
+	}
+	if err := sessionRows.Err(); err != nil {
+		sessionRows.Close()
+		metrics.ObserveDB("user_delete_account", time.Since(start), err)
+		return nil, nil, err
+	}
+	sessionRows.Close()
+
 	for _, query := range []string{
 		`DELETE FROM push_devices WHERE user_id = $1`,
 		`DELETE FROM sessions WHERE user_id = $1`,
@@ -191,5 +239,40 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 	if err != nil {
 		return nil, nil, err
 	}
+
+	r.invalidateUsers()
+	r.cache.Bump(ctx, "keys", "")
+	r.cache.Bump(ctx, "group", "")
+	r.cache.Bump(ctx, "chat", "")
+	r.cache.Bump(ctx, "block", "")
+	r.cache.Bump(ctx, "mute", "")
+	r.cache.Bump(ctx, "pin", "")
+	r.cache.Bump(ctx, "message", "")
+	r.cache.Bump(ctx, "push", "")
+	r.cache.Bump(ctx, "session", "user:"+strconv.Itoa(userID))
+	r.cache.Bump(ctx, "session", "list")
+	for _, token := range deletedSessionTokens {
+		r.cache.Bump(ctx, "session", "token:"+token)
+	}
+	for _, sessionID := range deletedSessionIDs {
+		r.cache.Bump(ctx, "session", "id:"+strconv.Itoa(sessionID))
+	}
+
+	chatDataScopes := make([]string, 0, len(deletedChatIDs)+len(creatorChatIDs)+len(userReadStateChatIDs))
+	seenChatData := make(map[int]bool, cap(chatDataScopes))
+	addChatDataScope := func(ids []int) {
+		for _, chatID := range ids {
+			if seenChatData[chatID] {
+				continue
+			}
+			seenChatData[chatID] = true
+			chatDataScopes = append(chatDataScopes, "chat:"+strconv.Itoa(chatID))
+		}
+	}
+	addChatDataScope(deletedChatIDs)
+	addChatDataScope(creatorChatIDs)
+	addChatDataScope(userReadStateChatIDs)
+	r.cache.BumpMany(ctx, "chatdata", chatDataScopes)
+
 	return deletedChatIDs, affectedPeerIDs, nil
 }

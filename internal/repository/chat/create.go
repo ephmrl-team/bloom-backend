@@ -85,5 +85,6 @@ func (r *ChatRepo) Create(chat *domain.RawChat) (*domain.Chat, error) {
 		}
 	}
 
+	r.cache.Bump(nil, "chat", "")
 	return &created, nil
 }

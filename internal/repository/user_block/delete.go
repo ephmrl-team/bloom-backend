@@ -12,5 +12,8 @@ func (r *UserBlockRepo) Delete(blockerID, blockedID int) error {
 	start := time.Now()
 	_, err := r.db.Exec(query, blockerID, blockedID)
 	metrics.ObserveDB("user_block_delete", time.Since(start), err)
+	if err == nil {
+		r.cache.Bump(nil, "block", "")
+	}
 	return err
 }

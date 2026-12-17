@@ -61,6 +61,14 @@ var (
 		},
 		[]string{"query"},
 	)
+
+	CacheOpsTotal = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "cache_operations_total",
+			Help: "Total number of cache operations",
+		},
+		[]string{"operation", "result"},
+	)
 )
 
 func Init() {
@@ -72,5 +80,6 @@ func Init() {
 		DbRequestsTotal,
 		DbQueryDurationSeconds,
 		DbErrorsTotal,
+		CacheOpsTotal,
 	)
 }

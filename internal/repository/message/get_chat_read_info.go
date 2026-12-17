@@ -2,14 +2,17 @@ package message
 
 import (
 	"database/sql"
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/cache"
 )
 
 func (r *MessageRepo) GetChatReadInfo(chatID, userID int) (*domain.ChatReadInfo, error) {
-	query := `
+	return cache.Remember(nil, r.cache, "chatdata", chatDataScope(chatID), "read_info:"+strconv.Itoa(userID), cache.DefaultTTL, func() (*domain.ChatReadInfo, error) {
+		query := `
 		SELECT
 			s.last_read_message_id,
 			s.last_read_at,
@@ -25,33 +28,34 @@ func (r *MessageRepo) GetChatReadInfo(chatID, userID int) (*domain.ChatReadInfo,
 			ON s.chat_id = p.chat_id AND s.user_id = p.user_id
 	`
 
-	var lastReadMessageID sql.NullInt64
-	var lastReadAt sql.NullTime
-	var unreadCount int
+		var lastReadMessageID sql.NullInt64
+		var lastReadAt sql.NullTime
+		var unreadCount int
 
-	start := time.Now()
-	err := r.db.QueryRow(query, chatID, userID).Scan(&lastReadMessageID, &lastReadAt, &unreadCount)
-	duration := time.Since(start)
+		start := time.Now()
+		err := r.db.QueryRow(query, chatID, userID).Scan(&lastReadMessageID, &lastReadAt, &unreadCount)
+		duration := time.Since(start)
 
-	metrics.ObserveDB("chat_read_state_get_info", duration, err)
+		metrics.ObserveDB("chat_read_state_get_info", duration, err)
 
-	if err != nil {
-		return nil, err
-	}
+		if err != nil {
+			return nil, err
+		}
 
-	info := &domain.ChatReadInfo{
-		UnreadCount: unreadCount,
-	}
+		info := &domain.ChatReadInfo{
+			UnreadCount: unreadCount,
+		}
 
-	if lastReadMessageID.Valid {
-		id := int(lastReadMessageID.Int64)
-		info.LastReadMessageID = &id
-	}
+		if lastReadMessageID.Valid {
+			id := int(lastReadMessageID.Int64)
+			info.LastReadMessageID = &id
+		}
 
-	if lastReadAt.Valid {
-		at := lastReadAt.Time
-		info.LastReadAt = &at
-	}
+		if lastReadAt.Valid {
+			at := lastReadAt.Time
+			info.LastReadAt = &at
+		}
 
-	return info, nil
+		return info, nil
+	})
 }

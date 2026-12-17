@@ -17,5 +17,8 @@ func (r *PushDeviceRepo) DeleteByTokens(tokens []string) error {
 	start := time.Now()
 	_, err := r.db.Exec(query, pq.Array(tokens))
 	metrics.ObserveDB("push_device_delete_by_tokens", time.Since(start), err)
+	if err == nil {
+		r.cache.Bump(nil, "push", "")
+	}
 	return err
 }

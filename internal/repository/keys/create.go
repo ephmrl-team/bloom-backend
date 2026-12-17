@@ -27,5 +27,6 @@ func (k *KeysRepo) Create(keys *domain.EncryptedKeys) (*domain.EncryptedKeys, er
 		return nil, err
 	}
 
+	k.cache.Bump(nil, "keys", "")
 	return &created, nil
 }

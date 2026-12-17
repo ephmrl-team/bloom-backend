@@ -1,19 +1,31 @@
 package userblock
 
 import (
+	"sort"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/cache"
 	"github.com/lib/pq"
 )
 
 func (r *UserBlockRepo) GetBlockedIDs(userA int, targetIDs []int) (map[int]bool, error) {
-	result := make(map[int]bool, len(targetIDs))
 	if len(targetIDs) == 0 {
-		return result, nil
+		return make(map[int]bool), nil
 	}
 
-	query := `
+	sorted := append([]int(nil), targetIDs...)
+	sort.Ints(sorted)
+	parts := make([]string, len(sorted))
+	for i, id := range sorted {
+		parts[i] = strconv.Itoa(id)
+	}
+	name := "blocked:" + strconv.Itoa(userA) + ":" + strings.Join(parts, ",")
+
+	result, err := cache.Remember(nil, r.cache, "block", "", name, cache.DefaultTTL, func() (*map[int]bool, error) {
+		query := `
 		SELECT t.target_id
 		FROM unnest($2::int[]) AS t(target_id)
 		WHERE EXISTS (
@@ -23,17 +35,22 @@ func (r *UserBlockRepo) GetBlockedIDs(userA int, targetIDs []int) (map[int]bool,
 		)
 	`
 
-	ids := make([]int, 0, len(targetIDs))
-	start := time.Now()
-	err := r.db.Select(&ids, query, userA, pq.Array(targetIDs))
-	metrics.ObserveDB("user_block_get_blocked_ids", time.Since(start), err)
+		ids := make([]int, 0, len(targetIDs))
+		start := time.Now()
+		err := r.db.Select(&ids, query, userA, pq.Array(targetIDs))
+		metrics.ObserveDB("user_block_get_blocked_ids", time.Since(start), err)
+		if err != nil {
+			return nil, err
+		}
+
+		blocked := make(map[int]bool, len(ids))
+		for _, id := range ids {
+			blocked[id] = true
+		}
+		return &blocked, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-
-	for _, id := range ids {
-		result[id] = true
-	}
-
-	return result, nil
+	return *result, nil
 }

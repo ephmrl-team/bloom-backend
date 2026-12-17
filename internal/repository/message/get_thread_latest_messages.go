@@ -1,16 +1,20 @@
 package message
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/cache"
 )
 
 func (r *MessageRepo) GetThreadLatestMessages(chatID, rootID, count int) ([]*domain.Message, error) {
-	start := time.Now()
+	name := "thread_messages_latest:" + strconv.Itoa(rootID) + ":" + strconv.Itoa(count)
+	messages, err := cache.Remember(nil, r.cache, "chatdata", chatDataScope(chatID), name, cache.DefaultTTL, func() (*[]*domain.Message, error) {
+		start := time.Now()
 
-	rows, err := r.db.Query(`
+		rows, err := r.db.Query(`
 	SELECT
 		id,
 		version,
@@ -38,33 +42,41 @@ func (r *MessageRepo) GetThreadLatestMessages(chatID, rootID, count int) ([]*dom
 	ORDER BY id ASC
 	`, chatID, rootID, count)
 
-	duration := time.Since(start)
+		duration := time.Since(start)
 
-	metrics.ObserveDB("messages_get_thread_latest", duration, err)
+		metrics.ObserveDB("messages_get_thread_latest", duration, err)
 
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	messages := make([]*domain.Message, 0)
-	for rows.Next() {
-		var message domain.Message
-		err := rows.Scan(
-			&message.ID,
-			&message.Version,
-			&message.Ciphertext,
-			&message.Nonce,
-			&message.Salt,
-			&message.ChatID,
-			&message.ReplyTo,
-			&message.ThreadRootID,
-		)
 		if err != nil {
 			return nil, err
 		}
-		messages = append(messages, &message)
-	}
+		defer rows.Close()
 
-	return messages, rows.Err()
+		messages := make([]*domain.Message, 0)
+		for rows.Next() {
+			var message domain.Message
+			err := rows.Scan(
+				&message.ID,
+				&message.Version,
+				&message.Ciphertext,
+				&message.Nonce,
+				&message.Salt,
+				&message.ChatID,
+				&message.ReplyTo,
+				&message.ThreadRootID,
+			)
+			if err != nil {
+				return nil, err
+			}
+			messages = append(messages, &message)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+
+		return &messages, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return *messages, nil
 }

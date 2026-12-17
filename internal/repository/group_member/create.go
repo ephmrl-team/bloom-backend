@@ -65,6 +65,9 @@ func (r *GroupMemberRepo) Create(ctx context.Context, chatID int, invitedByID in
 
 	duration := time.Since(start)
 	metrics.ObserveDB("group_member_create", duration, err)
+	if err == nil {
+		r.cache.Bump(ctx, "group", "")
+	}
 
 	return err
 }
@@ -141,6 +144,9 @@ func (r *GroupMemberRepo) CreateMany(ctx context.Context, chatID int, invitedByI
 
 	duration := time.Since(start)
 	metrics.ObserveDB("group_member_create_many", duration, err)
+	if err == nil {
+		r.cache.Bump(ctx, "group", "")
+	}
 
 	return err
 }

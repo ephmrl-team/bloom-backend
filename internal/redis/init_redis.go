@@ -14,8 +14,8 @@ func InitRedis(cfg *config.Config) (*redis.Client, error) {
 		Addr:         cfg.Redis.Adress,
 		Password:     cfg.Redis.Password,
 		DB:           0,
-		PoolSize:     10,
-		MinIdleConns: 5,
+		PoolSize:     50,
+		MinIdleConns: 10,
 	})
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

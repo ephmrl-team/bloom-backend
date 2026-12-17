@@ -22,5 +22,8 @@ func (r *PushDeviceRepo) Upsert(device *domain.PushDevice) error {
 	start := time.Now()
 	_, err := r.db.Exec(query, device.UserID, device.Token, device.Platform, device.Environment, device.SessionID, time.Now().UTC())
 	metrics.ObserveDB("push_device_upsert", time.Since(start), err)
+	if err == nil {
+		r.cache.Bump(nil, "push", "")
+	}
 	return err
 }

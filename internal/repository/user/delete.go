@@ -21,5 +21,6 @@ func (r *UserRepo) Delete(id int) error {
 		return err
 	}
 
+	r.invalidateUsers()
 	return nil
 }

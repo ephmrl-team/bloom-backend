@@ -3,16 +3,19 @@ package groupmember
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/cache"
 )
 
 func (r *GroupMemberRepo) GetByGroupID(ctx context.Context, chatID int) ([]domain.GroupMember, error) {
-	start := time.Now()
+	members, err := cache.Remember(ctx, r.cache, "group", "", "group:"+strconv.Itoa(chatID), cache.DefaultTTL, func() (*[]domain.GroupMember, error) {
+		start := time.Now()
 
-	query := `
+		query := `
 		SELECT
 			m.chat_id, m.member_id, m.invited_by_id, m.role, m.joined_at, m.handshake,
 			k.version, k.ciphertext, k.nonce, k.salt
@@ -22,50 +25,53 @@ func (r *GroupMemberRepo) GetByGroupID(ctx context.Context, chatID int) ([]domai
 		WHERE m.chat_id = $1
 	`
 
-	rows, err := r.db.QueryContext(ctx, query, chatID)
-	if err != nil {
+		rows, err := r.db.QueryContext(ctx, query, chatID)
+		if err != nil {
+			metrics.ObserveDB("group_member_get_by_group_id", time.Since(start), err)
+			return nil, err
+		}
+		defer rows.Close()
+
+		members := make([]domain.GroupMember, 0)
+		for rows.Next() {
+			var m domain.GroupMember
+			var handshakeBytes []byte
+
+			err := rows.Scan(
+				&m.ChatID,
+				&m.MemberID,
+				&m.InvitedByID,
+				&m.Role,
+				&m.JoinedAt,
+				&handshakeBytes,
+				&m.EncryptedGroupKey.Version,
+				&m.EncryptedGroupKey.Ciphertext,
+				&m.EncryptedGroupKey.Nonce,
+				&m.EncryptedGroupKey.Salt,
+			)
+			if err != nil {
+				return nil, err
+			}
+
+			if len(handshakeBytes) > 0 {
+				if err := json.Unmarshal(handshakeBytes, &m.Handshake); err != nil {
+					return nil, err
+				}
+			}
+
+			members = append(members, m)
+		}
+
+		err = rows.Err()
 		metrics.ObserveDB("group_member_get_by_group_id", time.Since(start), err)
-		return nil, err
-	}
-	defer rows.Close()
-
-	members := make([]domain.GroupMember, 0)
-
-	for rows.Next() {
-		var m domain.GroupMember
-		var handshakeBytes []byte
-
-		err := rows.Scan(
-			&m.ChatID,
-			&m.MemberID,
-			&m.InvitedByID,
-			&m.Role,
-			&m.JoinedAt,
-			&handshakeBytes,
-			&m.EncryptedGroupKey.Version,
-			&m.EncryptedGroupKey.Ciphertext,
-			&m.EncryptedGroupKey.Nonce,
-			&m.EncryptedGroupKey.Salt,
-		)
 		if err != nil {
 			return nil, err
 		}
 
-		if len(handshakeBytes) > 0 {
-			if err := json.Unmarshal(handshakeBytes, &m.Handshake); err != nil {
-				return nil, err
-			}
-		}
-
-		members = append(members, m)
-	}
-
-	err = rows.Err()
-	metrics.ObserveDB("group_member_get_by_group_id", time.Since(start), err)
-
+		return &members, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-
-	return members, nil
+	return *members, nil
 }

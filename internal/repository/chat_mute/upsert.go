@@ -28,5 +28,6 @@ func (r *ChatMuteRepo) Upsert(chatID, userID int) (*domain.ChatMuteState, error)
 		return nil, err
 	}
 
+	r.cache.Bump(nil, "mute", "")
 	return &state, nil
 }

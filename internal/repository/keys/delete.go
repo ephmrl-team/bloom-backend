@@ -21,5 +21,6 @@ func (k *KeysRepo) Delete(user_id int) error {
 		return err
 	}
 
+	k.cache.Bump(nil, "keys", "")
 	return nil
 }

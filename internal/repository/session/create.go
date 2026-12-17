@@ -1,6 +1,7 @@
 package session
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
@@ -27,5 +28,7 @@ func (r *SessionRepo) Create(session *domain.Session) (*domain.Session, error) {
 		return nil, err
 	}
 
+	r.cache.Bump(nil, "session", "user:"+strconv.Itoa(session.UserID))
+	r.cache.Bump(nil, "session", "list")
 	return &created, nil
 }
