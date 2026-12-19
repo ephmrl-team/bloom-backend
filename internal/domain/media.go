@@ -59,6 +59,21 @@ type MediaQuota struct {
 	MaxPending  int              `json:"max_pending"`
 }
 
+type MediaFile struct {
+	ID          int64      `json:"id"`
+	Key         string     `json:"key"`
+	FileURL     string     `json:"file_url"`
+	Size        int64      `json:"size"`
+	CreatedAt   time.Time  `json:"created_at"`
+	ConfirmedAt *time.Time `json:"confirmed_at,omitempty"`
+}
+
+type MediaFileList struct {
+	Items      []MediaFile `json:"items"`
+	NextCursor int64       `json:"next_cursor,omitempty"`
+	HasMore    bool        `json:"has_more"`
+}
+
 type MediaReserveParams struct {
 	UserID         int
 	ContentKey     string
@@ -114,5 +129,30 @@ type MediaQuotaSnapshot struct {
 
 type MediaExpiredUpload struct {
 	ID        int64  `db:"id"`
+	UploadKey string `db:"upload_key"`
+}
+
+type MediaFileRecord struct {
+	ID           int64      `db:"id"`
+	UserID       int        `db:"user_id"`
+	ContentKey   string     `db:"content_key"`
+	UploadKey    string     `db:"upload_key"`
+	ActualSize   int64      `db:"actual_size"`
+	ChargedBytes int64      `db:"charged_bytes"`
+	Status       string     `db:"status"`
+	CreatedAt    time.Time  `db:"created_at"`
+	ConfirmedAt  *time.Time `db:"confirmed_at"`
+}
+
+type MediaDeleteState struct {
+	ID        int64  `db:"id"`
+	UserID    int    `db:"user_id"`
+	UploadKey string `db:"upload_key"`
+	Status    string `db:"status"`
+}
+
+type MediaDeletingUpload struct {
+	ID        int64  `db:"id"`
+	UserID    int    `db:"user_id"`
 	UploadKey string `db:"upload_key"`
 }

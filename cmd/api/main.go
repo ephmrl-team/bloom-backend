@@ -112,10 +112,12 @@ func main() {
 	go func() {
 		ctx := context.Background()
 		mediaApp.CleanupExpired(ctx)
+		mediaApp.CleanupDeleting(ctx)
 		ticker := time.NewTicker(cfg.MediaSettings().CleanupInterval())
 		defer ticker.Stop()
 		for range ticker.C {
 			mediaApp.CleanupExpired(ctx)
+			mediaApp.CleanupDeleting(ctx)
 		}
 	}()
 
@@ -236,6 +238,8 @@ func main() {
 	mediaGroup.Post("/presign", authMiddleware.Handle(), mediaHandler.Presign)
 	mediaGroup.Post("/confirm", authMiddleware.Handle(), mediaHandler.Confirm)
 	mediaGroup.Get("/quota", authMiddleware.Handle(), mediaHandler.Quota)
+	mediaGroup.Get("/files", authMiddleware.Handle(), mediaHandler.ListFiles)
+	mediaGroup.Delete("/files/:id", authMiddleware.Handle(), mediaHandler.DeleteFile)
 
 	if pushHandler != nil {
 		pushGroup.Post("/register", authMiddleware.Handle(), pushHandler.Register)
