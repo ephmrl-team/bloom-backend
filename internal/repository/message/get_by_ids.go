@@ -91,6 +91,10 @@ func (r *MessageRepo) getByIDsFromDB(ids []int, userID int) (map[int]*domain.Mes
 		AND NOT EXISTS (
 			SELECT 1 FROM message_deletions d
 			WHERE d.message_id = messages.id AND (d.user_id = 0 OR d.user_id = $2)
+		)
+		AND NOT EXISTS (
+			SELECT 1 FROM chat_deletions cd
+			WHERE cd.chat_id = messages.chat_id AND cd.user_id = $2 AND messages.id <= cd.last_message_id
 		)`
 
 	messages := make([]domain.Message, 0, len(ids))

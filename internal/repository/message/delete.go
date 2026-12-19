@@ -69,6 +69,10 @@ func (r *MessageRepo) Delete(chatID, messageID, userID int, forEveryone bool) (*
 						SELECT 1 FROM message_deletions d
 						WHERE d.message_id = m.id AND (d.user_id = 0 OR d.user_id = s.user_id)
 					)
+					AND m.id > COALESCE((
+						SELECT cd.last_message_id FROM chat_deletions cd
+						WHERE cd.chat_id = s.chat_id AND cd.user_id = s.user_id
+					), 0)
 				ORDER BY m.id DESC
 				LIMIT 1
 			)
@@ -118,6 +122,10 @@ func (r *MessageRepo) Delete(chatID, messageID, userID int, forEveryone bool) (*
 							SELECT 1 FROM message_deletions d
 							WHERE d.message_id = m.id AND (d.user_id = 0 OR d.user_id = s.user_id)
 						)
+						AND m.id > COALESCE((
+							SELECT cd.last_message_id FROM chat_deletions cd
+							WHERE cd.chat_id = s.chat_id AND cd.user_id = s.user_id
+						), 0)
 					ORDER BY m.id DESC
 					LIMIT 1
 				)

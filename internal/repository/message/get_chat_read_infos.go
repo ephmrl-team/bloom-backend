@@ -123,6 +123,10 @@ func (r *MessageRepo) getChatReadInfosFromDB(chatIDs, userIDs []int) (map[[2]int
 						SELECT 1 FROM message_deletions d
 						WHERE d.message_id = m.id AND (d.user_id = 0 OR d.user_id = p.user_id)
 					)
+					AND NOT EXISTS (
+						SELECT 1 FROM chat_deletions cd
+						WHERE cd.chat_id = m.chat_id AND cd.user_id = p.user_id AND m.id <= cd.last_message_id
+					)
 			) AS unread_count
 		FROM unnest($1::int[], $2::int[]) AS p(chat_id, user_id)
 		LEFT JOIN chat_read_state s

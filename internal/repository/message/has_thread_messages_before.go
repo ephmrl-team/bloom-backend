@@ -20,6 +20,10 @@ func (r *MessageRepo) HasThreadMessagesBefore(chatID, rootID, userID, beforeID i
 				SELECT 1 FROM message_deletions d
 				WHERE d.message_id = messages.id AND (d.user_id = 0 OR d.user_id = $4)
 			)
+			AND NOT EXISTS (
+				SELECT 1 FROM chat_deletions cd
+				WHERE cd.chat_id = messages.chat_id AND cd.user_id = $4 AND messages.id <= cd.last_message_id
+			)
 	)
 	`, chatID, rootID, beforeID, userID)
 
