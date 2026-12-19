@@ -24,7 +24,11 @@ func (r *MessageRepo) GetChatLastReadMessage(chatID, userID int) (*domain.Messag
 		m.thread_root_id
 	FROM chat_read_state s
 	JOIN messages m ON m.id = s.last_read_message_id
-	WHERE s.chat_id = $1 AND s.user_id = $2`
+	WHERE s.chat_id = $1 AND s.user_id = $2
+		AND NOT EXISTS (
+			SELECT 1 FROM message_deletions d
+			WHERE d.message_id = m.id AND (d.user_id = 0 OR d.user_id = $2)
+		)`
 
 		start := time.Now()
 

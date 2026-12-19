@@ -10,7 +10,7 @@ import (
 	"github.com/lib/pq"
 )
 
-func (r *MessageRepo) GetByIDs(ids []int) (map[int]*domain.Message, error) {
+func (r *MessageRepo) GetByIDs(ids []int, userID int) (map[int]*domain.Message, error) {
 	result := make(map[int]*domain.Message, len(ids))
 	if len(ids) == 0 {
 		return result, nil
@@ -25,19 +25,21 @@ func (r *MessageRepo) GetByIDs(ids []int) (map[int]*domain.Message, error) {
 		}
 	}
 
+	userPart := ":user:" + strconv.Itoa(userID)
+
 	version, err := r.cache.Version(nil, "message", "")
 	if err != nil {
-		return r.getByIDsFromDB(unique)
+		return r.getByIDsFromDB(unique, userID)
 	}
 
 	keys := make([]string, len(unique))
 	for i, id := range unique {
-		keys[i] = r.cache.Key("message", "", "id:"+strconv.Itoa(id), version)
+		keys[i] = r.cache.Key("message", "", "id:"+strconv.Itoa(id)+userPart, version)
 	}
 
 	raw, hits, err := r.cache.GetMany(nil, keys)
 	if err != nil {
-		return r.getByIDsFromDB(unique)
+		return r.getByIDsFromDB(unique, userID)
 	}
 
 	missing := make([]int, 0)
@@ -55,7 +57,7 @@ func (r *MessageRepo) GetByIDs(ids []int) (map[int]*domain.Message, error) {
 		return result, nil
 	}
 
-	messages, err := r.getByIDsFromDB(missing)
+	messages, err := r.getByIDsFromDB(missing, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +65,7 @@ func (r *MessageRepo) GetByIDs(ids []int) (map[int]*domain.Message, error) {
 	items := make(map[string]any, len(messages))
 	for id, message := range messages {
 		result[id] = message
-		items[r.cache.Key("message", "", "id:"+strconv.Itoa(id), version)] = message
+		items[r.cache.Key("message", "", "id:"+strconv.Itoa(id)+userPart, version)] = message
 	}
 	if err := r.cache.SetMany(nil, items, cache.DefaultTTL); err != nil {
 		metrics.ObserveCache("message_get_by_ids_set", err)
@@ -72,7 +74,7 @@ func (r *MessageRepo) GetByIDs(ids []int) (map[int]*domain.Message, error) {
 	return result, nil
 }
 
-func (r *MessageRepo) getByIDsFromDB(ids []int) (map[int]*domain.Message, error) {
+func (r *MessageRepo) getByIDsFromDB(ids []int, userID int) (map[int]*domain.Message, error) {
 	result := make(map[int]*domain.Message, len(ids))
 
 	query := `SELECT
@@ -84,12 +86,17 @@ func (r *MessageRepo) getByIDsFromDB(ids []int) (map[int]*domain.Message, error)
 		chat_id,
 		reply_to,
 		thread_root_id
-	FROM messages WHERE id = ANY($1)`
+	FROM messages
+	WHERE id = ANY($1)
+		AND NOT EXISTS (
+			SELECT 1 FROM message_deletions d
+			WHERE d.message_id = messages.id AND (d.user_id = 0 OR d.user_id = $2)
+		)`
 
 	messages := make([]domain.Message, 0, len(ids))
 
 	start := time.Now()
-	err := r.db.Select(&messages, query, pq.Array(ids))
+	err := r.db.Select(&messages, query, pq.Array(ids), userID)
 	metrics.ObserveDB("messages_get_by_ids", time.Since(start), err)
 	if err != nil {
 		return nil, err

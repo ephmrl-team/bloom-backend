@@ -13,7 +13,7 @@ func (m *MessageApp) GetThreadMessagesBefore(ctx context.Context, userID, chatID
 		return nil, err
 	}
 
-	replies, err := m.messages.GetThreadMessagesBefore(chat.ID, root.ID, beforeID, count)
+	replies, err := m.messages.GetThreadMessagesBefore(chat.ID, root.ID, userID, beforeID, count)
 	if err != nil {
 		logger.LogError(err.Error(), "message-app")
 		return nil, domain.Failed("failed to get thread messages")
@@ -23,7 +23,7 @@ func (m *MessageApp) GetThreadMessagesBefore(ctx context.Context, userID, chatID
 	messages = append(messages, root)
 	messages = append(messages, replies...)
 
-	hydrated := m.buildMessagesWithReply(chat.ID, messages)
+	hydrated := m.buildMessagesWithReply(chat.ID, userID, messages)
 
 	result := &domain.ThreadMessages{
 		Root:    hydrated[0],
@@ -34,13 +34,13 @@ func (m *MessageApp) GetThreadMessagesBefore(ctx context.Context, userID, chatID
 		newest := replies[0]
 		oldest := replies[len(replies)-1]
 
-		if exists, err := m.messages.HasThreadMessagesBefore(chat.ID, root.ID, oldest.ID); err != nil {
+		if exists, err := m.messages.HasThreadMessagesBefore(chat.ID, root.ID, userID, oldest.ID); err != nil {
 			logger.LogError(err.Error(), "message-app")
 		} else {
 			result.HasBefore = exists
 		}
 
-		if exists, err := m.messages.HasThreadMessagesAfter(chat.ID, root.ID, newest.ID); err != nil {
+		if exists, err := m.messages.HasThreadMessagesAfter(chat.ID, root.ID, userID, newest.ID); err != nil {
 			logger.LogError(err.Error(), "message-app")
 		} else {
 			result.HasAfter = exists

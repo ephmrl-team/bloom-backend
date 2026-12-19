@@ -36,6 +36,7 @@ type MessageApp interface {
 	GetThreadMessagesAfter(ctx context.Context, user_id, chatID, messageID, afterID, count int) (*domain.ThreadMessages, error)
 	GetChatLastReadMessage(ctx context.Context, user_id, chatID int) (*domain.Message, error)
 	GetChatReadInfo(ctx context.Context, userID, chatID int) (*domain.ChatReadInfo, error)
+	GetMessageDeletions(ctx context.Context, userID, chatID, afterID, count int) (*domain.MessageDeletions, error)
 }
 
 type PresenceApp interface {

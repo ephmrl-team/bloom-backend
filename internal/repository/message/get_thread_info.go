@@ -12,7 +12,7 @@ import (
 	"github.com/lib/pq"
 )
 
-func (r *MessageRepo) GetThreadInfo(chatID int, rootIDs []int) (map[int]*domain.ThreadInfo, error) {
+func (r *MessageRepo) GetThreadInfo(chatID, userID int, rootIDs []int) (map[int]*domain.ThreadInfo, error) {
 	if len(rootIDs) == 0 {
 		return map[int]*domain.ThreadInfo{}, nil
 	}
@@ -29,7 +29,7 @@ func (r *MessageRepo) GetThreadInfo(chatID int, rootIDs []int) (map[int]*domain.
 	for i, id := range unique {
 		parts[i] = strconv.Itoa(id)
 	}
-	name := "threads:" + strings.Join(parts, ",")
+	name := "threads:" + strconv.Itoa(userID) + ":" + strings.Join(parts, ",")
 
 	threads, err := cache.Remember(nil, r.cache, "chatdata", chatDataScope(chatID), name, cache.DefaultTTL, func() (*map[int]*domain.ThreadInfo, error) {
 		start := time.Now()
@@ -40,9 +40,13 @@ func (r *MessageRepo) GetThreadInfo(chatID int, rootIDs []int) (map[int]*domain.
 		COUNT(*),
 		MAX(id)
 	FROM messages
-	WHERE chat_id = $1 AND thread_root_id = ANY($2)
+	WHERE chat_id = $1 AND thread_root_id = ANY($3)
+		AND NOT EXISTS (
+			SELECT 1 FROM message_deletions d
+			WHERE d.message_id = messages.id AND (d.user_id = 0 OR d.user_id = $2)
+		)
 	GROUP BY thread_root_id
-	`, chatID, pq.Array(rootIDs))
+	`, chatID, userID, pq.Array(rootIDs))
 
 		duration := time.Since(start)
 

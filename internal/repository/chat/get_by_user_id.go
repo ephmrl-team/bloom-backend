@@ -126,8 +126,12 @@ func (r *ChatRepo) GetByUserID(userID int) ([]*domain.ChatWithLastMessage, error
 			id, version, ciphertext, nonce, salt, chat_id, reply_to, thread_root_id
 		FROM messages
 		WHERE chat_id = ANY($1)
+			AND NOT EXISTS (
+				SELECT 1 FROM message_deletions d
+				WHERE d.message_id = messages.id AND (d.user_id = 0 OR d.user_id = $2)
+			)
 		ORDER BY chat_id, id DESC
-	`, pq.Array(chatIDs))
+	`, pq.Array(chatIDs), userID)
 
 	metrics.ObserveDB("chats_get_last_messages", time.Since(msgStart), err)
 

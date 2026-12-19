@@ -31,7 +31,7 @@ func (m *MessageApp) Send(ctx context.Context, user_id int, message *domain.Sock
 	var replyTo *domain.Message
 	var threadRootID *int
 	if message.ReplyTo != 0 {
-		reply_to_message, err := m.messages.GetByID(message.ReplyTo)
+		reply_to_message, err := m.messages.GetByID(message.ReplyTo, user_id)
 		if err != nil || reply_to_message == nil || reply_to_message.ChatID != chat.ID {
 			return nil, nil, false, domain.NotFound("reply to message not found")
 		}
@@ -72,7 +72,7 @@ func (m *MessageApp) Send(ctx context.Context, user_id int, message *domain.Sock
 	}
 
 	if newMessage.ThreadRootID != nil {
-		threads, err := m.messages.GetThreadInfo(chat.ID, []int{*newMessage.ThreadRootID})
+		threads, err := m.messages.GetThreadInfo(chat.ID, user_id, []int{*newMessage.ThreadRootID})
 		if err != nil {
 			logger.LogError(err.Error(), "message-app")
 		} else {

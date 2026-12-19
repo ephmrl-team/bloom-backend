@@ -25,8 +25,8 @@ type GroupMemberRepo interface {
 type MessageRepo interface {
 	GetChatReadInfo(chatID, userID int) (*domain.ChatReadInfo, error)
 	GetChatReadInfos(chatIDs, userIDs []int) (map[[2]int]*domain.ChatReadInfo, error)
-	GetByID(id int) (*domain.Message, error)
-	GetByIDs(ids []int) (map[int]*domain.Message, error)
+	GetByID(id, userID int) (*domain.Message, error)
+	GetByIDs(ids []int, userID int) (map[int]*domain.Message, error)
 }
 
 type ChatMuteRepo interface {

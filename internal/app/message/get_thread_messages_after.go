@@ -15,9 +15,9 @@ func (m *MessageApp) GetThreadMessagesAfter(ctx context.Context, userID, chatID,
 
 	var replies []*domain.Message
 	if afterID == 0 {
-		replies, err = m.messages.GetThreadLatestMessages(chat.ID, root.ID, count)
+		replies, err = m.messages.GetThreadLatestMessages(chat.ID, root.ID, userID, count)
 	} else {
-		replies, err = m.messages.GetThreadMessagesAfter(chat.ID, root.ID, afterID, count)
+		replies, err = m.messages.GetThreadMessagesAfter(chat.ID, root.ID, userID, afterID, count)
 	}
 	if err != nil {
 		logger.LogError(err.Error(), "message-app")
@@ -28,7 +28,7 @@ func (m *MessageApp) GetThreadMessagesAfter(ctx context.Context, userID, chatID,
 	messages = append(messages, root)
 	messages = append(messages, replies...)
 
-	hydrated := m.buildMessagesWithReply(chat.ID, messages)
+	hydrated := m.buildMessagesWithReply(chat.ID, userID, messages)
 
 	result := &domain.ThreadMessages{
 		Root:    hydrated[0],
@@ -39,14 +39,14 @@ func (m *MessageApp) GetThreadMessagesAfter(ctx context.Context, userID, chatID,
 		oldest := replies[0]
 		newest := replies[len(replies)-1]
 
-		if exists, err := m.messages.HasThreadMessagesBefore(chat.ID, root.ID, oldest.ID); err != nil {
+		if exists, err := m.messages.HasThreadMessagesBefore(chat.ID, root.ID, userID, oldest.ID); err != nil {
 			logger.LogError(err.Error(), "message-app")
 		} else {
 			result.HasBefore = exists
 		}
 
 		if afterID != 0 {
-			if exists, err := m.messages.HasThreadMessagesAfter(chat.ID, root.ID, newest.ID); err != nil {
+			if exists, err := m.messages.HasThreadMessagesAfter(chat.ID, root.ID, userID, newest.ID); err != nil {
 				logger.LogError(err.Error(), "message-app")
 			} else {
 				result.HasAfter = exists

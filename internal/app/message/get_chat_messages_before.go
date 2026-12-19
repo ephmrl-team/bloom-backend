@@ -13,11 +13,11 @@ func (m *MessageApp) GetChatMessagesBefore(ctx context.Context, user_id, chatID,
 		return nil, err
 	}
 
-	messages, err := m.messages.GetChatMessagesBefore(chat.ID, beforeID, count)
+	messages, err := m.messages.GetChatMessagesBefore(chat.ID, user_id, beforeID, count)
 	if err != nil {
 		logger.LogError(err.Error(), "message-app")
 		return nil, domain.Failed("failed to get messages")
 	}
 
-	return m.buildMessagesWithReply(chat.ID, messages), nil
+	return m.buildMessagesWithReply(chat.ID, user_id, messages), nil
 }

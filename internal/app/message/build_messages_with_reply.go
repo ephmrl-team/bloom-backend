@@ -5,7 +5,7 @@ import (
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
 )
 
-func (m *MessageApp) buildMessagesWithReply(chatID int, messages []*domain.Message) []*domain.MessageWithReply {
+func (m *MessageApp) buildMessagesWithReply(chatID, userID int, messages []*domain.Message) []*domain.MessageWithReply {
 	result := make([]*domain.MessageWithReply, len(messages))
 	rootIDs := make([]int, 0, len(messages))
 	seen := make(map[int]bool, len(messages))
@@ -36,7 +36,7 @@ func (m *MessageApp) buildMessagesWithReply(chatID int, messages []*domain.Messa
 	}
 
 	if len(replyIDs) > 0 {
-		replyMessages, err := m.messages.GetByIDs(replyIDs)
+		replyMessages, err := m.messages.GetByIDs(replyIDs, userID)
 		if err != nil {
 			logger.LogError(err.Error(), "message-app")
 		} else {
@@ -52,7 +52,7 @@ func (m *MessageApp) buildMessagesWithReply(chatID int, messages []*domain.Messa
 		}
 	}
 
-	threads, err := m.messages.GetThreadInfo(chatID, rootIDs)
+	threads, err := m.messages.GetThreadInfo(chatID, userID, rootIDs)
 	if err != nil {
 		logger.LogError(err.Error(), "message-app")
 		return result

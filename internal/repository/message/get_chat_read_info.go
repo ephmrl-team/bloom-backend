@@ -22,6 +22,10 @@ func (r *MessageRepo) GetChatReadInfo(chatID, userID int) (*domain.ChatReadInfo,
 				WHERE m.chat_id = $1
 					AND m.id > COALESCE(s.last_read_message_id, 0)
 					AND m.author_id IS DISTINCT FROM $2
+					AND NOT EXISTS (
+						SELECT 1 FROM message_deletions d
+						WHERE d.message_id = m.id AND (d.user_id = 0 OR d.user_id = $2)
+					)
 			) AS unread_count
 		FROM (VALUES ($1::int, $2::int)) AS p(chat_id, user_id)
 		LEFT JOIN chat_read_state s

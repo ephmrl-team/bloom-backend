@@ -15,14 +15,14 @@ func (m *MessageApp) GetChatMessagesAfter(ctx context.Context, user_id, chatID, 
 
 	var messages []*domain.Message
 	if afterID == 0 {
-		messages, err = m.messages.GetChatLatestMessages(chat.ID, count)
+		messages, err = m.messages.GetChatLatestMessages(chat.ID, user_id, count)
 	} else {
-		messages, err = m.messages.GetChatMessagesAfter(chat.ID, afterID, count)
+		messages, err = m.messages.GetChatMessagesAfter(chat.ID, user_id, afterID, count)
 	}
 	if err != nil {
 		logger.LogError(err.Error(), "message-app")
 		return nil, domain.Failed("failed to get messages")
 	}
 
-	return m.buildMessagesWithReply(chat.ID, messages), nil
+	return m.buildMessagesWithReply(chat.ID, user_id, messages), nil
 }

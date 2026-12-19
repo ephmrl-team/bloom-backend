@@ -226,6 +226,7 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 		`DELETE FROM keys WHERE user_id = $1`,
 		`DELETE FROM user_blocks WHERE blocker_id = $1 OR blocked_id = $1`,
 		`DELETE FROM reports WHERE reporter_id = $1 OR reported_user_id = $1`,
+		`DELETE FROM message_deletions WHERE user_id = $1`,
 		`DELETE FROM users WHERE id = $1`,
 	} {
 		if _, err := tx.ExecContext(ctx, query, userID); err != nil {

@@ -16,6 +16,7 @@ type MessageApp interface {
 	Send(ctx context.Context, user_id int, message *domain.SocketMessage) (*domain.MessageWithReply, *domain.Chat, bool, error)
 	GetMessageByID(ctx context.Context, user_id, id int) (*domain.MessageWithReply, error)
 	UpdateMessagesSeenStatus(ctx context.Context, userID, chatID int, messageIDs []int) ([]int, *domain.ChatReadState, *domain.Chat, error)
+	DeleteMessage(ctx context.Context, userID, messageID int, forEveryone bool) (*domain.MessageDeletion, bool, *domain.Chat, error)
 }
 
 type PushApp interface {

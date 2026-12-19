@@ -9,8 +9,8 @@ import (
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/cache"
 )
 
-func (r *MessageRepo) GetChatLatestMessages(chatID, count int) ([]*domain.Message, error) {
-	name := "messages_latest:" + strconv.Itoa(count)
+func (r *MessageRepo) GetChatLatestMessages(chatID, userID, count int) ([]*domain.Message, error) {
+	name := "messages_latest:" + strconv.Itoa(userID) + ":" + strconv.Itoa(count)
 	messages, err := cache.Remember(nil, r.cache, "chatdata", chatDataScope(chatID), name, cache.DefaultTTL, func() (*[]*domain.Message, error) {
 		start := time.Now()
 
@@ -36,11 +36,15 @@ func (r *MessageRepo) GetChatLatestMessages(chatID, count int) ([]*domain.Messag
 			thread_root_id
 		FROM messages
 		WHERE chat_id = $1
+			AND NOT EXISTS (
+				SELECT 1 FROM message_deletions d
+				WHERE d.message_id = messages.id AND (d.user_id = 0 OR d.user_id = $2)
+			)
 		ORDER BY id DESC
-		LIMIT $2
+		LIMIT $3
 	) AS latest
 	ORDER BY id ASC
-	`, chatID, count)
+	`, chatID, userID, count)
 
 		duration := time.Since(start)
 

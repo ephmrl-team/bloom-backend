@@ -15,7 +15,7 @@ func (m *MessageApp) resolveThread(ctx context.Context, userID, chatID, messageI
 		return nil, nil, err
 	}
 
-	message, err := m.messages.GetByID(messageID)
+	message, err := m.messages.GetByID(messageID, userID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil, domain.NotFound("message not found")
@@ -33,7 +33,7 @@ func (m *MessageApp) resolveThread(ctx context.Context, userID, chatID, messageI
 		rootID = *message.ThreadRootID
 	}
 
-	root, err := m.messages.GetByID(rootID)
+	root, err := m.messages.GetByID(rootID, userID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil, domain.NotFound("thread not found")

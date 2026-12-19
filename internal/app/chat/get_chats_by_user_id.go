@@ -128,7 +128,7 @@ func (c *ChatApp) GetChatsByUserID(user_id int) ([]*domain.ChatWithLastMessage, 
 	}
 
 	if len(lastReadIDs) > 0 {
-		lastReadMessages, err := c.messages.GetByIDs(lastReadIDs)
+		lastReadMessages, err := c.messages.GetByIDs(lastReadIDs, user_id)
 		if err != nil {
 			logger.LogError(err.Error(), "chat-app")
 		} else {

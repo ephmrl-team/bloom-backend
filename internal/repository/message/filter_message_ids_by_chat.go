@@ -18,6 +18,10 @@ func (r *MessageRepo) FilterMessageIDsByChat(chatID, userID int, ids []int) ([]i
 		WHERE chat_id = $1
 			AND author_id IS DISTINCT FROM $2
 			AND id = ANY($3)
+			AND NOT EXISTS (
+				SELECT 1 FROM message_deletions d
+				WHERE d.message_id = messages.id AND (d.user_id = 0 OR d.user_id = $2)
+			)
 		ORDER BY id ASC
 	`
 

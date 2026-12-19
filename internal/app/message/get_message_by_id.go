@@ -10,7 +10,7 @@ import (
 )
 
 func (m *MessageApp) GetMessageByID(ctx context.Context, user_id, id int) (*domain.MessageWithReply, error) {
-	message, err := m.messages.GetByID(id)
+	message, err := m.messages.GetByID(id, user_id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domain.NotFound("message not found")
@@ -28,5 +28,5 @@ func (m *MessageApp) GetMessageByID(ctx context.Context, user_id, id int) (*doma
 		return nil, chaterr
 	}
 
-	return m.buildMessagesWithReply(message.ChatID, []*domain.Message{message})[0], nil
+	return m.buildMessagesWithReply(message.ChatID, user_id, []*domain.Message{message})[0], nil
 }

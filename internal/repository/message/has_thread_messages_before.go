@@ -6,7 +6,7 @@ import (
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 )
 
-func (r *MessageRepo) HasThreadMessagesBefore(chatID, rootID, beforeID int) (bool, error) {
+func (r *MessageRepo) HasThreadMessagesBefore(chatID, rootID, userID, beforeID int) (bool, error) {
 	var exists bool
 
 	start := time.Now()
@@ -16,8 +16,12 @@ func (r *MessageRepo) HasThreadMessagesBefore(chatID, rootID, beforeID int) (boo
 		SELECT 1
 		FROM messages
 		WHERE chat_id = $1 AND thread_root_id = $2 AND id < $3
+			AND NOT EXISTS (
+				SELECT 1 FROM message_deletions d
+				WHERE d.message_id = messages.id AND (d.user_id = 0 OR d.user_id = $4)
+			)
 	)
-	`, chatID, rootID, beforeID)
+	`, chatID, rootID, beforeID, userID)
 
 	duration := time.Since(start)
 

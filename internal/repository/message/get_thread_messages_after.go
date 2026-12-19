@@ -7,7 +7,7 @@ import (
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 )
 
-func (r *MessageRepo) GetThreadMessagesAfter(chatID, rootID, afterID, count int) ([]*domain.Message, error) {
+func (r *MessageRepo) GetThreadMessagesAfter(chatID, rootID, userID, afterID, count int) ([]*domain.Message, error) {
 	start := time.Now()
 
 	rows, err := r.db.Query(`
@@ -22,9 +22,13 @@ func (r *MessageRepo) GetThreadMessagesAfter(chatID, rootID, afterID, count int)
 		thread_root_id
 	FROM messages
 	WHERE chat_id = $1 AND thread_root_id = $2 AND id > $3
+		AND NOT EXISTS (
+			SELECT 1 FROM message_deletions d
+			WHERE d.message_id = messages.id AND (d.user_id = 0 OR d.user_id = $4)
+		)
 	ORDER BY id ASC
-	LIMIT $4
-	`, chatID, rootID, afterID, count)
+	LIMIT $5
+	`, chatID, rootID, afterID, userID, count)
 
 	duration := time.Since(start)
 
