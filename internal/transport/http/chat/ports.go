@@ -24,6 +24,7 @@ type ChatApp interface {
 	PinChat(ctx context.Context, user_id, chatID int) (*domain.ChatPinState, error)
 	UnpinChat(ctx context.Context, user_id, chatID int) error
 	GetChatPinInfo(ctx context.Context, user_id, chatID int) (*domain.ChatPinInfo, error)
+	DeleteChat(ctx context.Context, user_id, chatID int, forEveryone bool) (*domain.ChatDeletion, *domain.Chat, []int, error)
 	IsBlockedBetween(userA, userB int) (bool, error)
 	GetBlockInfo(viewerID, targetID int) (*domain.UserBlockInfo, error)
 	GetBlockedUserIDs(userA int, userIDs []int) (map[int]bool, error)

@@ -205,6 +205,7 @@ func main() {
 	chatGroup.Post("/:id/unmute", authMiddleware.Handle(), chatHandler.UnmuteChat)
 	chatGroup.Post("/:id/pin", authMiddleware.Handle(), chatHandler.PinChat)
 	chatGroup.Post("/:id/unpin", authMiddleware.Handle(), chatHandler.UnpinChat)
+	chatGroup.Post("/:id/delete", authMiddleware.Handle(), chatHandler.DeleteChat)
 
 	fiberApp.Get("/chats", authMiddleware.Handle(), chatHandler.GetChatsByUserID)
 

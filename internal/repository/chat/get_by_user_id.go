@@ -16,17 +16,35 @@ func (r *ChatRepo) GetByUserID(userID int) ([]*domain.ChatWithLastMessage, error
 			SELECT id, members, handshake, title, type, created_at
 			FROM chats
 			WHERE
-				(type = 'private' AND EXISTS (
+				(
+					(type = 'private' AND EXISTS (
+						SELECT 1
+						FROM jsonb_array_elements(members) m
+						WHERE (m->>'id')::int = $1 -- Приводим JSON-строку к числу и сравниваем инт с интом
+					))
+					OR
+					(type = 'group' AND EXISTS (
+						SELECT 1
+						FROM group_members gm
+						WHERE gm.chat_id = chats.id AND gm.member_id = $1 -- Сравниваем инт с интом
+					))
+				)
+			AND (
+				NOT EXISTS (
+					SELECT 1 FROM chat_deletions cd
+					WHERE cd.chat_id = chats.id AND cd.user_id = $1
+				)
+				OR EXISTS (
 					SELECT 1
-					FROM jsonb_array_elements(members) m
-					WHERE (m->>'id')::int = $1 -- Приводим JSON-строку к числу и сравниваем инт с интом
-				))
-				OR
-				(type = 'group' AND EXISTS (
-					SELECT 1
-					FROM group_members gm
-					WHERE gm.chat_id = chats.id AND gm.member_id = $1 -- Сравниваем инт с интом
-				))
+					FROM chat_deletions cd
+					JOIN messages m ON m.chat_id = cd.chat_id AND m.id > cd.last_message_id
+					WHERE cd.chat_id = chats.id AND cd.user_id = $1
+						AND NOT EXISTS (
+							SELECT 1 FROM message_deletions d
+							WHERE d.message_id = m.id AND (d.user_id = 0 OR d.user_id = $1)
+						)
+				)
+			)
 		`, userID)
 
 	duration := time.Since(start)
@@ -129,6 +147,12 @@ func (r *ChatRepo) GetByUserID(userID int) ([]*domain.ChatWithLastMessage, error
 			AND NOT EXISTS (
 				SELECT 1 FROM message_deletions d
 				WHERE d.message_id = messages.id AND (d.user_id = 0 OR d.user_id = $2)
+			)
+			AND NOT EXISTS (
+				SELECT 1 FROM chat_deletions cd
+				WHERE cd.chat_id = messages.chat_id
+					AND cd.user_id = $2
+					AND messages.id <= cd.last_message_id
 			)
 		ORDER BY chat_id, id DESC
 	`, pq.Array(chatIDs), userID)

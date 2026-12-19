@@ -13,6 +13,7 @@ type ChatRepo interface {
 	GetWithUsers(id, recipient int) (*domain.Chat, error)
 	GetByUserID(userID int) ([]*domain.ChatWithLastMessage, error)
 	Delete(id int) error
+	DeleteForUser(chatID, userID int) (*domain.ChatDeletion, error)
 }
 
 type GroupMemberRepo interface {
