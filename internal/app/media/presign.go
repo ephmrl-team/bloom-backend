@@ -23,7 +23,7 @@ func (m *MediaApp) Presign(
 	if req.Size <= 0 {
 		return nil, domain.InvalidData("invalid file size")
 	}
-	if req.Size > m.cfg.MaxFileSize {
+	if req.Size > m.cfg.MaxBlobSize {
 		return nil, domain.FileTooLarge("file is too large")
 	}
 
@@ -31,7 +31,7 @@ func (m *MediaApp) Presign(
 	fileURL := m.storage.PublicURL(finalKey)
 
 	info, err := m.storage.Stat(finalKey)
-	if err == nil && info.Size == req.Size && info.Size > 0 && info.Size <= m.cfg.MaxFileSize {
+	if err == nil && info.Size == req.Size && info.Size > 0 && info.Size <= m.cfg.MaxBlobSize {
 		blobSize, found, blobErr := m.repo.GetBlobSize(ctx, contentKey)
 		if blobErr != nil {
 			return nil, domain.Failed("failed to check file")
@@ -80,7 +80,7 @@ func (m *MediaApp) Presign(
 	presigned, err := m.storage.PresignUpload(
 		reserved.UploadKey,
 		mediaContentType,
-		m.cfg.MaxFileSize,
+		m.cfg.MaxBlobSize,
 		urlTTL,
 	)
 	if err != nil {

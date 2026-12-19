@@ -72,7 +72,7 @@ func (m *MediaApp) Confirm(
 
 		return nil, domain.InvalidData("empty file")
 	}
-	if info.Size > m.cfg.MaxFileSize {
+	if info.Size > m.cfg.MaxBlobSize {
 		_ = m.repo.ExpireUpload(ctx, upload.ID)
 		_ = m.storage.Delete(upload.UploadKey)
 

@@ -4,6 +4,7 @@ import "time"
 
 const (
 	DefaultMediaMaxFileSize            = 25 << 20
+	MediaCiphertextOverhead            = 64 << 10
 	DefaultMediaDailyLimit             = 256 << 20
 	DefaultMediaTotalLimit             = 10 << 30
 	DefaultMediaMaxPending             = 4
@@ -15,6 +16,7 @@ const (
 
 type MediaConfig struct {
 	MaxFileSize            int64 `mapstructure:"max_file_size"`
+	MaxBlobSize            int64 `mapstructure:"max_blob_size"`
 	DailyLimit             int64 `mapstructure:"daily_limit"`
 	TotalLimit             int64 `mapstructure:"total_limit"`
 	MaxPending             int   `mapstructure:"max_pending"`
@@ -35,6 +37,9 @@ func (m MediaConfig) CleanupInterval() time.Duration {
 func (m MediaConfig) withDefaults() MediaConfig {
 	if m.MaxFileSize <= 0 {
 		m.MaxFileSize = DefaultMediaMaxFileSize
+	}
+	if m.MaxBlobSize < m.MaxFileSize+MediaCiphertextOverhead {
+		m.MaxBlobSize = m.MaxFileSize + MediaCiphertextOverhead
 	}
 	if m.DailyLimit <= 0 {
 		m.DailyLimit = DefaultMediaDailyLimit

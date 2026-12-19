@@ -60,6 +60,7 @@ type MediaQuota struct {
 	Total       MediaQuotaPeriod `json:"total"`
 	Pending     int              `json:"pending"`
 	MaxFileSize int64            `json:"max_file_size"`
+	MaxBlobSize int64            `json:"max_blob_size"`
 	MaxPending  int              `json:"max_pending"`
 }
 

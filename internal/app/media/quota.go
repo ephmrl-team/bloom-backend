@@ -45,6 +45,7 @@ func (m *MediaApp) Quota(ctx context.Context, userID int) (*domain.MediaQuota, e
 		},
 		Pending:     snap.Pending,
 		MaxFileSize: m.cfg.MaxFileSize,
+		MaxBlobSize: m.cfg.MaxBlobSize,
 		MaxPending:  m.cfg.MaxPending,
 	}, nil
 }
