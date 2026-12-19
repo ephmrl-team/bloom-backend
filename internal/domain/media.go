@@ -6,7 +6,6 @@ import (
 )
 
 var (
-	ErrMediaDailyQuotaExceeded = errors.New("media daily quota exceeded")
 	ErrMediaTotalQuotaExceeded = errors.New("media total quota exceeded")
 	ErrMediaTooManyPending     = errors.New("too many pending media uploads")
 	ErrMediaRateLimited        = errors.New("media upload rate limited")
@@ -47,16 +46,13 @@ type ConfirmMediaResponse struct {
 }
 
 type MediaQuotaPeriod struct {
-	Limit     int64      `json:"limit"`
-	Used      int64      `json:"used"`
-	Reserved  int64      `json:"reserved"`
-	Remaining int64      `json:"remaining"`
-	Day       string     `json:"day,omitempty"`
-	ResetsAt  *time.Time `json:"resets_at,omitempty"`
+	Limit     int64 `json:"limit"`
+	Used      int64 `json:"used"`
+	Reserved  int64 `json:"reserved"`
+	Remaining int64 `json:"remaining"`
 }
 
 type MediaQuota struct {
-	Daily       MediaQuotaPeriod `json:"daily"`
 	Total       MediaQuotaPeriod `json:"total"`
 	Pending     int              `json:"pending"`
 	MaxFileSize int64            `json:"max_file_size"`
@@ -72,10 +68,8 @@ type MediaReserveParams struct {
 	Now            time.Time
 	ExpiresAt      time.Time
 	TotalLimit     int64
-	DailyLimit     int64
 	MaxPending     int
 	PresignPerHour int
-	PresignPerDay  int
 }
 
 type MediaReserveResult struct {
@@ -107,7 +101,6 @@ type MediaConfirmParams struct {
 	ActualSize int64
 	Now        time.Time
 	TotalLimit int64
-	DailyLimit int64
 }
 
 type MediaConfirmResult struct {
@@ -117,9 +110,7 @@ type MediaConfirmResult struct {
 
 type MediaQuotaSnapshot struct {
 	TotalUsed     int64
-	DailyUsed     int64
 	TotalReserved int64
-	DailyReserved int64
 	Pending       int
 }
 

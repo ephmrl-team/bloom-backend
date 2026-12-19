@@ -62,10 +62,8 @@ func (m *MediaApp) Presign(
 		Now:            now,
 		ExpiresAt:      now.Add(m.cfg.UploadTTL()),
 		TotalLimit:     m.cfg.TotalLimit,
-		DailyLimit:     m.cfg.DailyLimit,
 		MaxPending:     m.cfg.MaxPending,
 		PresignPerHour: m.cfg.PresignPerHour,
-		PresignPerDay:  m.cfg.PresignPerDay,
 	})
 	if err != nil {
 		return nil, mapMediaError(err, "failed to reserve upload")

@@ -105,17 +105,7 @@ func (r *MediaRepo) Reserve(ctx context.Context, p *domain.MediaReserveParams) (
 		return nil, err
 	}
 
-	var dayCount int
-	if err := tx.GetContext(ctx, &dayCount, `
-		SELECT COUNT(*)
-		FROM media_uploads
-		WHERE user_id = $1
-			AND created_at > $2
-	`, p.UserID, p.Now.Add(-24*time.Hour)); err != nil {
-		return nil, err
-	}
-
-	if hourCount >= p.PresignPerHour || dayCount >= p.PresignPerDay {
+	if hourCount >= p.PresignPerHour {
 		return nil, domain.ErrMediaRateLimited
 	}
 
@@ -124,36 +114,6 @@ func (r *MediaRepo) Reserve(ctx context.Context, p *domain.MediaReserveParams) (
 	}
 
 	day := dateOnly(p.Now)
-
-	var dailyUsed int64
-	err = tx.GetContext(ctx, &dailyUsed, `
-		SELECT bytes
-		FROM media_daily_quotas
-		WHERE user_id = $1
-			AND day = $2
-	`, p.UserID, day)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return nil, err
-	}
-	if errors.Is(err, sql.ErrNoRows) {
-		dailyUsed = 0
-	}
-
-	var dailyPending int64
-	if err := tx.GetContext(ctx, &dailyPending, `
-		SELECT COALESCE(SUM(size), 0)
-		FROM media_uploads
-		WHERE user_id = $1
-			AND status = 'pending'
-			AND expires_at > $2
-			AND day = $3
-	`, p.UserID, p.Now, day); err != nil {
-		return nil, err
-	}
-
-	if dailyUsed+dailyPending+p.Size > p.DailyLimit {
-		return nil, domain.ErrMediaDailyQuotaExceeded
-	}
 
 	var id int64
 	if err := tx.GetContext(ctx, &id, `

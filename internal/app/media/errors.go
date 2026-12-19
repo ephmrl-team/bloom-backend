@@ -17,8 +17,6 @@ func mapMediaError(err error, fallback string) error {
 	}
 
 	switch {
-	case errors.Is(err, domain.ErrMediaDailyQuotaExceeded):
-		return domain.DailyQuotaExceeded("daily upload limit reached")
 	case errors.Is(err, domain.ErrMediaTotalQuotaExceeded):
 		return domain.TotalQuotaExceeded("total storage quota reached")
 	case errors.Is(err, domain.ErrMediaTooManyPending):

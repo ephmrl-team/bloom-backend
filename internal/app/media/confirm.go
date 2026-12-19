@@ -90,7 +90,6 @@ func (m *MediaApp) Confirm(
 		ActualSize: info.Size,
 		Now:        now,
 		TotalLimit: m.cfg.TotalLimit,
-		DailyLimit: m.cfg.DailyLimit,
 	}, copyFn)
 	if err != nil {
 		switch {
@@ -103,7 +102,7 @@ func (m *MediaApp) Confirm(
 			_ = m.storage.Delete(upload.UploadKey)
 
 			return nil, domain.InvalidData("invalid file key")
-		case errors.Is(err, domain.ErrMediaDailyQuotaExceeded), errors.Is(err, domain.ErrMediaTotalQuotaExceeded):
+		case errors.Is(err, domain.ErrMediaTotalQuotaExceeded):
 			_ = m.repo.ExpireUpload(ctx, upload.ID)
 			_ = m.storage.Delete(upload.UploadKey)
 

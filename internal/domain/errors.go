@@ -66,9 +66,6 @@ func TooManyRequests(msg string) *AppError {
 func FileTooLarge(msg string) *AppError {
 	return &AppError{Status: 413, Code: "file_too_large", Msg: msg}
 }
-func DailyQuotaExceeded(msg string) *AppError {
-	return &AppError{Status: 429, Code: "daily_quota_exceeded", Msg: msg}
-}
 func TotalQuotaExceeded(msg string) *AppError {
 	return &AppError{Status: 429, Code: "total_quota_exceeded", Msg: msg}
 }

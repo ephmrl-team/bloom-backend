@@ -44,11 +44,10 @@ func (r *MediaRepo) Confirm(
 		ActualSize   int64     `db:"actual_size"`
 		ChargedBytes int64     `db:"charged_bytes"`
 		Status       string    `db:"status"`
-		Day          time.Time `db:"day"`
 		ExpiresAt    time.Time `db:"expires_at"`
 	}
 	err = tx.GetContext(ctx, &upload, `
-		SELECT id, size, actual_size, charged_bytes, status, day, expires_at
+		SELECT id, size, actual_size, charged_bytes, status, expires_at
 		FROM media_uploads
 		WHERE id = $1
 		FOR UPDATE
@@ -153,37 +152,6 @@ func (r *MediaRepo) Confirm(
 		return nil, domain.ErrMediaTotalQuotaExceeded
 	}
 
-	var dailyUsed int64
-	err = tx.GetContext(ctx, &dailyUsed, `
-		SELECT bytes
-		FROM media_daily_quotas
-		WHERE user_id = $1
-			AND day = $2
-	`, p.UserID, upload.Day)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return nil, err
-	}
-	if errors.Is(err, sql.ErrNoRows) {
-		dailyUsed = 0
-	}
-
-	var pendingOtherDaily int64
-	if err := tx.GetContext(ctx, &pendingOtherDaily, `
-		SELECT COALESCE(SUM(size), 0)
-		FROM media_uploads
-		WHERE user_id = $1
-			AND status = 'pending'
-			AND expires_at > $2
-			AND day = $3
-			AND id <> $4
-	`, p.UserID, p.Now, upload.Day, upload.ID); err != nil {
-		return nil, err
-	}
-
-	if dailyUsed+pendingOtherDaily+p.ActualSize > p.DailyLimit {
-		return nil, domain.ErrMediaDailyQuotaExceeded
-	}
-
 	if copyFn != nil {
 		if err := copyFn(); err != nil {
 			return nil, err
@@ -196,15 +164,6 @@ func (r *MediaRepo) Confirm(
 			updated_at = $2
 		WHERE user_id = $3
 	`, p.ActualSize, p.Now, p.UserID); err != nil {
-		return nil, err
-	}
-
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO media_daily_quotas (user_id, day, bytes)
-		VALUES ($1, $2, $3)
-		ON CONFLICT (user_id, day) DO UPDATE
-		SET bytes = media_daily_quotas.bytes + EXCLUDED.bytes
-	`, p.UserID, upload.Day, p.ActualSize); err != nil {
 		return nil, err
 	}
 
