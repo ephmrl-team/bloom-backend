@@ -63,3 +63,24 @@ func Forbidden(msg string) *AppError {
 func TooManyRequests(msg string) *AppError {
 	return &AppError{Status: 429, Code: "too_many_requests", Msg: msg}
 }
+func FileTooLarge(msg string) *AppError {
+	return &AppError{Status: 413, Code: "file_too_large", Msg: msg}
+}
+func DailyQuotaExceeded(msg string) *AppError {
+	return &AppError{Status: 429, Code: "daily_quota_exceeded", Msg: msg}
+}
+func TotalQuotaExceeded(msg string) *AppError {
+	return &AppError{Status: 429, Code: "total_quota_exceeded", Msg: msg}
+}
+func TooManyPendingUploads(msg string) *AppError {
+	return &AppError{Status: 429, Code: "too_many_pending_uploads", Msg: msg}
+}
+func UploadRateLimited(msg string) *AppError {
+	return &AppError{Status: 429, Code: "upload_rate_limited", Msg: msg}
+}
+func UploadNotFound(msg string) *AppError {
+	return &AppError{Status: 404, Code: "upload_not_found", Msg: msg}
+}
+func UploadExpired(msg string) *AppError {
+	return &AppError{Status: 400, Code: "upload_expired", Msg: msg}
+}

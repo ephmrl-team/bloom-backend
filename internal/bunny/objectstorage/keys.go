@@ -12,8 +12,29 @@ import (
 const (
 	avatarPrefix    = "avatars/"
 	uploadPrefix    = "uploads/"
+	mediaPrefix     = "files/"
 	maxUploadKeyLen = 255
 )
+
+func MediaKey(contentKey string) string {
+	return mediaPrefix + contentKey
+}
+
+func ValidMediaContentKey(contentKey string) bool {
+	if len(contentKey) != 64 {
+		return false
+	}
+
+	for _, r := range contentKey {
+		if (r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') {
+			continue
+		}
+
+		return false
+	}
+
+	return true
+}
 
 func AvatarKey(filename string) string {
 	return avatarPrefix + filename

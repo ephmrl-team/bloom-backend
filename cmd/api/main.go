@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"time"
@@ -13,6 +14,7 @@ import (
 	chatapp "github.com/ephmrl-team/bloom-backend/internal/app/chat"
 	exchangeapp "github.com/ephmrl-team/bloom-backend/internal/app/exchange"
 	keysapp "github.com/ephmrl-team/bloom-backend/internal/app/keys"
+	mediaapp "github.com/ephmrl-team/bloom-backend/internal/app/media"
 	messageapp "github.com/ephmrl-team/bloom-backend/internal/app/message"
 	presenceapp "github.com/ephmrl-team/bloom-backend/internal/app/presence"
 	pushapp "github.com/ephmrl-team/bloom-backend/internal/app/push"
@@ -33,6 +35,7 @@ import (
 	chatpinrepo "github.com/ephmrl-team/bloom-backend/internal/repository/chat_pin"
 	groupmemberrepo "github.com/ephmrl-team/bloom-backend/internal/repository/group_member"
 	keysrepo "github.com/ephmrl-team/bloom-backend/internal/repository/keys"
+	mediarepo "github.com/ephmrl-team/bloom-backend/internal/repository/media"
 	messagerepo "github.com/ephmrl-team/bloom-backend/internal/repository/message"
 	pushdevicerepo "github.com/ephmrl-team/bloom-backend/internal/repository/push_device"
 	reportrepo "github.com/ephmrl-team/bloom-backend/internal/repository/report"
@@ -43,6 +46,7 @@ import (
 	chathandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/chat"
 	exchangehandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/exchange"
 	keyshandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/keys"
+	mediahandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/media"
 	messagehandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/message"
 	"github.com/ephmrl-team/bloom-backend/internal/transport/http/middleware"
 	pushhandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/push"
@@ -76,6 +80,7 @@ func main() {
 	metrics.Init()
 	cacheClient := cache.New(rdb)
 	storage := objectstorage.New(cfg)
+	filesStorage := objectstorage.NewFiles(cfg)
 
 	userRepo := userrepo.NewUserRepo(db, cacheClient)
 	userBlockRepo := userblockrepo.NewUserBlockRepo(db, cacheClient)
@@ -88,6 +93,7 @@ func main() {
 	sessionRepo := sessionrepo.NewSessionRepo(db, userRepo, cacheClient)
 	keysRepo := keysrepo.NewKeysRepo(db, cacheClient)
 	pushDeviceRepo := pushdevicerepo.NewPushDeviceRepo(db, cacheClient)
+	mediaRepo := mediarepo.NewMediaRepo(db)
 	jwtSvc := authservice.NewJWTService(cfg.JWT.Secret)
 	tokenSvc := authservice.NewTokenService(jwtSvc)
 
@@ -101,6 +107,17 @@ func main() {
 	chatApp := chatapp.NewChatApp(chatRepo, groupMemberRepo, messageRepo, chatMuteRepo, chatPinRepo, userBlockRepo)
 	messageApp := messageapp.NewMessageApp(messageRepo, groupMemberRepo, chatApp, userBlockRepo)
 	reportApp := reportapp.NewReportApp(reportRepo, userRepo)
+	mediaApp := mediaapp.NewMediaApp(mediaRepo, filesStorage, cfg.MediaSettings())
+
+	go func() {
+		ctx := context.Background()
+		mediaApp.CleanupExpired(ctx)
+		ticker := time.NewTicker(cfg.MediaSettings().CleanupInterval())
+		defer ticker.Stop()
+		for range ticker.C {
+			mediaApp.CleanupExpired(ctx)
+		}
+	}()
 
 	var pushSender *apns.Client
 	var pushApp *pushapp.PushApp
@@ -134,6 +151,7 @@ func main() {
 	sessionHandler := sessionhandler.NewSessionHandler(sessionApp, chatRepo)
 	keysHandler := keyshandler.NewKeysHandler(keysApp)
 	reportHandler := reporthandler.NewReportHandler(reportApp)
+	mediaHandler := mediahandler.NewMediaHandler(mediaApp)
 
 	fiberApp := fiber.New()
 
@@ -169,6 +187,7 @@ func main() {
 	userGroup := fiberApp.Group("/user")
 	chatGroup := fiberApp.Group("/chat")
 	messageGroup := fiberApp.Group("/message")
+	mediaGroup := fiberApp.Group("/media")
 	sessionGroup := fiberApp.Group("/session")
 	pushGroup := fiberApp.Group("/push")
 
@@ -213,6 +232,10 @@ func main() {
 	messageGroup.Post("/send", authMiddleware.Handle(), messageHandler.Send)
 	messageGroup.Post("/seen", authMiddleware.Handle(), messageHandler.Seen)
 	messageGroup.Post("/:id/delete", authMiddleware.Handle(), messageHandler.DeleteMessage)
+
+	mediaGroup.Post("/presign", authMiddleware.Handle(), mediaHandler.Presign)
+	mediaGroup.Post("/confirm", authMiddleware.Handle(), mediaHandler.Confirm)
+	mediaGroup.Get("/quota", authMiddleware.Handle(), mediaHandler.Quota)
 
 	if pushHandler != nil {
 		pushGroup.Post("/register", authMiddleware.Handle(), pushHandler.Register)

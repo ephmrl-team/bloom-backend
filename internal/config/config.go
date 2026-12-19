@@ -56,8 +56,21 @@ type Config struct {
 		CDN struct {
 			BaseURL string `mapstructure:"base_url"`
 		} `mapstructure:"cdn"`
+		Files struct {
+			Storage struct {
+				Zone             string `mapstructure:"zone"`
+				Password         string `mapstructure:"password"`
+				ReadOnlyPassword string `mapstructure:"read_only_password"`
+				Endpoint         string `mapstructure:"endpoint"`
+				Region           string `mapstructure:"region"`
+			} `mapstructure:"storage"`
+			CDN struct {
+				BaseURL string `mapstructure:"base_url"`
+			} `mapstructure:"cdn"`
+		} `mapstructure:"files"`
 	} `mapstructure:"bunny"`
 	Avatar AvatarConfig `mapstructure:"avatar"`
+	Media  MediaConfig  `mapstructure:"media"`
 }
 
 func LoadConfig(path string) *Config {

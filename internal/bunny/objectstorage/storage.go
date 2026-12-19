@@ -34,15 +34,28 @@ type Storage struct {
 }
 
 func New(appCfg *config.Config) *Storage {
-	cfg := Config{
+	return newStorage(Config{
 		Bucket:          appCfg.Bunny.Storage.Zone,
 		AccessKeyID:     appCfg.Bunny.Storage.Zone,
 		SecretAccessKey: appCfg.Bunny.Storage.Password,
 		Endpoint:        appCfg.Bunny.Storage.Endpoint,
 		Region:          appCfg.Bunny.Storage.Region,
 		CDNBaseURL:      appCfg.Bunny.CDN.BaseURL,
-	}
+	})
+}
 
+func NewFiles(appCfg *config.Config) *Storage {
+	return newStorage(Config{
+		Bucket:          appCfg.Bunny.Files.Storage.Zone,
+		AccessKeyID:     appCfg.Bunny.Files.Storage.Zone,
+		SecretAccessKey: appCfg.Bunny.Files.Storage.Password,
+		Endpoint:        appCfg.Bunny.Files.Storage.Endpoint,
+		Region:          appCfg.Bunny.Files.Storage.Region,
+		CDNBaseURL:      appCfg.Bunny.Files.CDN.BaseURL,
+	})
+}
+
+func newStorage(cfg Config) *Storage {
 	endpoint := cfg.Endpoint
 	if endpoint == "" {
 		endpoint = DefaultEndpoint
