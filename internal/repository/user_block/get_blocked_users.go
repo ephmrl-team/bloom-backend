@@ -16,6 +16,7 @@ func (r *UserBlockRepo) GetBlockedUsers(blockerID int) ([]domain.User, error) {
 			u.username,
 			u.display_name,
 			u.description,
+			u.avatar,
 			u.ml_kem_public_key,
 			u.ecdh_public_key,
 			u.ed_public_key,

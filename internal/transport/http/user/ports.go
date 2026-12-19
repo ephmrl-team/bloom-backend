@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 
+	"github.com/ephmrl-team/bloom-backend/internal/bunny/objectstorage"
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 )
 
@@ -12,6 +13,8 @@ type UserApp interface {
 	SearchUsersByUsername(username string, limit, offset int) ([]*domain.User, error)
 	EditUser(user_id int, editedUser *domain.User) (*domain.User, error)
 	DeleteAccount(ctx context.Context, userID int, publicID string) ([]int, []int, error)
+	PresignAvatar(userID int, req *domain.PresignAvatarRequest) (*objectstorage.PresignedUpload, error)
+	ConfirmAvatar(userID int, req *domain.ConfirmAvatarRequest) (*domain.User, error)
 }
 
 type BlockApp interface {

@@ -47,6 +47,7 @@ func (h *AuthHandler) LoginFinish(c *fiber.Ctx) error {
 			"username":             user.Username,
 			"display_name":         user.DisplayName,
 			"description":          user.Description,
+			"avatar":               user.Avatar,
 			"ml_kem768_public_key": user.MlKemPublicKey,
 			"x448_public_key":      user.EcdhPublicKey,
 			"ed448_public_key":     user.EdPublicKey,

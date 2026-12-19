@@ -57,6 +57,7 @@ type Config struct {
 			BaseURL string `mapstructure:"base_url"`
 		} `mapstructure:"cdn"`
 	} `mapstructure:"bunny"`
+	Avatar AvatarConfig `mapstructure:"avatar"`
 }
 
 func LoadConfig(path string) *Config {

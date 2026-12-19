@@ -60,3 +60,6 @@ func UserBlocked(msg string) *AppError {
 func Forbidden(msg string) *AppError {
 	return &AppError{Status: 403, Code: "forbidden", Msg: msg}
 }
+func TooManyRequests(msg string) *AppError {
+	return &AppError{Status: 429, Code: "too_many_requests", Msg: msg}
+}

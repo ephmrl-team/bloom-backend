@@ -20,6 +20,7 @@ import (
 	sessionapp "github.com/ephmrl-team/bloom-backend/internal/app/session"
 	userapp "github.com/ephmrl-team/bloom-backend/internal/app/user"
 	authservice "github.com/ephmrl-team/bloom-backend/internal/auth"
+	"github.com/ephmrl-team/bloom-backend/internal/bunny/objectstorage"
 	"github.com/ephmrl-team/bloom-backend/internal/config"
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/apns"
@@ -74,6 +75,7 @@ func main() {
 
 	metrics.Init()
 	cacheClient := cache.New(rdb)
+	storage := objectstorage.New(cfg)
 
 	userRepo := userrepo.NewUserRepo(db, cacheClient)
 	userBlockRepo := userblockrepo.NewUserBlockRepo(db, cacheClient)
@@ -95,7 +97,7 @@ func main() {
 	exchangeApp := exchangeapp.NewExchangeApp(sessionApp, userRepo, rdb)
 	presenceApp := presenceapp.NewPresenceApp(rdb)
 	blockApp := blockapp.NewBlockApp(userRepo, userBlockRepo)
-	userApp := userapp.NewUserApp(userRepo, presenceApp, rdb)
+	userApp := userapp.NewUserApp(userRepo, presenceApp, rdb, storage, cfg.AvatarSettings())
 	chatApp := chatapp.NewChatApp(chatRepo, groupMemberRepo, messageRepo, chatMuteRepo, chatPinRepo, userBlockRepo)
 	messageApp := messageapp.NewMessageApp(messageRepo, groupMemberRepo, chatApp, userBlockRepo)
 	reportApp := reportapp.NewReportApp(reportRepo, userRepo)
@@ -178,6 +180,8 @@ func main() {
 
 	userGroup.Get("/me", authMiddleware.Handle(), userHandler.GetUser)
 	userGroup.Post("/edit", authMiddleware.Handle(), userHandler.EditUser)
+	userGroup.Post("/avatar/presign", authMiddleware.Handle(), userHandler.PresignAvatar)
+	userGroup.Post("/avatar/confirm", authMiddleware.Handle(), userHandler.ConfirmAvatar)
 	userGroup.Get("/search", authMiddleware.Handle(), userHandler.SearchByUsername)
 	userGroup.Get("/blocked", authMiddleware.Handle(), userHandler.GetBlockedUsers)
 	userGroup.Post("/delete", authMiddleware.Handle(), userHandler.DeleteUser)

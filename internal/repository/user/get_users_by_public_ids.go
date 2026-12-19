@@ -84,6 +84,7 @@ func (r *UserRepo) getUsersByPublicIDsFromDB(ids []string) ([]domain.User, error
 			username,
 			display_name,
 			description,
+			avatar,
 			ml_kem_public_key,
 			ecdh_public_key,
 			ed_public_key,
