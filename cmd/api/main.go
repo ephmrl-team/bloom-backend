@@ -208,6 +208,7 @@ func main() {
 	userGroup.Post("/delete", authMiddleware.Handle(), userHandler.DeleteUser)
 	userGroup.Post("/:id/block", authMiddleware.Handle(), userHandler.BlockUser)
 	userGroup.Post("/:id/unblock", authMiddleware.Handle(), userHandler.UnblockUser)
+	userGroup.Get("/username/:username", userHandler.GetUserByUsername)
 	userGroup.Get("/:id", userHandler.GetUserByID)
 	userGroup.Get("/keys/:type", authMiddleware.Handle(), keysHandler.GetUserKeys)
 
