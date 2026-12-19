@@ -91,51 +91,6 @@ func (r *MediaRepo) Confirm(
 		return nil, domain.ErrMediaUploadExpired
 	}
 
-	var claimed string
-	err = tx.GetContext(ctx, &claimed, `
-		INSERT INTO media_blobs (content_key, size, created_at)
-		VALUES ($1, $2, $3)
-		ON CONFLICT (content_key) DO NOTHING
-		RETURNING content_key
-	`, p.ContentKey, p.ActualSize, p.Now)
-	if errors.Is(err, sql.ErrNoRows) {
-		var blobSize int64
-		if err := tx.GetContext(ctx, &blobSize, `
-			SELECT size
-			FROM media_blobs
-			WHERE content_key = $1
-		`, p.ContentKey); err != nil {
-			return nil, err
-		}
-
-		if blobSize != p.ActualSize {
-			return nil, domain.ErrMediaKeyConflict
-		}
-
-		if _, err := tx.ExecContext(ctx, `
-			UPDATE media_uploads
-			SET status = 'confirmed',
-				actual_size = $1,
-				charged_bytes = 0,
-				confirmed_at = $2
-			WHERE id = $3
-		`, p.ActualSize, p.Now, upload.ID); err != nil {
-			return nil, err
-		}
-
-		if err := tx.Commit(); err != nil {
-			return nil, err
-		}
-
-		return &domain.MediaConfirmResult{
-			ChargedBytes: 0,
-			ActualSize:   p.ActualSize,
-		}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-
 	var pendingOtherTotal int64
 	if err := tx.GetContext(ctx, &pendingOtherTotal, `
 		SELECT COALESCE(SUM(size), 0)

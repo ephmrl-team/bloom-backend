@@ -2,7 +2,6 @@ package media
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -25,28 +24,6 @@ func (m *MediaApp) Presign(
 	}
 	if req.Size > m.cfg.MaxBlobSize {
 		return nil, domain.FileTooLarge("file is too large")
-	}
-
-	finalKey := objectstorage.MediaKey(contentKey)
-	fileURL := m.storage.PublicURL(finalKey)
-
-	info, err := m.storage.Stat(finalKey)
-	if err == nil && info.Size == req.Size && info.Size > 0 && info.Size <= m.cfg.MaxBlobSize {
-		blobSize, found, blobErr := m.repo.GetBlobSize(ctx, contentKey)
-		if blobErr != nil {
-			return nil, domain.Failed("failed to check file")
-		}
-		if found && blobSize == info.Size {
-			return &domain.PresignMediaResponse{
-				Key:     contentKey,
-				Exists:  true,
-				FileURL: fileURL,
-				Size:    info.Size,
-			}, nil
-		}
-	}
-	if err != nil && !errors.Is(err, objectstorage.ErrNotFound) {
-		return nil, domain.Failed("failed to check file")
 	}
 
 	unlock := m.locks.Lock(fmt.Sprintf("user/%d", userID))
@@ -87,10 +64,11 @@ func (m *MediaApp) Presign(
 		return nil, domain.Failed("failed to create upload link")
 	}
 
+	finalKey := objectstorage.MediaKey(reserved.UploadKey)
+
 	return &domain.PresignMediaResponse{
 		Key:     contentKey,
-		Exists:  false,
-		FileURL: fileURL,
+		FileURL: m.storage.PublicURL(finalKey),
 		Size:    reserved.Size,
 		Upload: &domain.MediaUpload{
 			URL:       presigned.URL,

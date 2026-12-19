@@ -16,8 +16,13 @@ const (
 	maxUploadKeyLen = 255
 )
 
-func MediaKey(contentKey string) string {
-	return mediaPrefix + contentKey
+func MediaKey(uploadKey string) string {
+	idx := strings.LastIndex(uploadKey, "/")
+	if idx < 0 {
+		return mediaPrefix + uploadKey
+	}
+
+	return mediaPrefix + uploadKey[idx+1:]
 }
 
 func ValidMediaContentKey(contentKey string) bool {

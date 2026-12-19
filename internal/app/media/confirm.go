@@ -30,7 +30,7 @@ func (m *MediaApp) Confirm(
 		return nil, mapMediaError(err, "failed to get upload")
 	}
 
-	finalKey := objectstorage.MediaKey(contentKey)
+	finalKey := objectstorage.MediaKey(upload.UploadKey)
 	fileURL := m.storage.PublicURL(finalKey)
 
 	switch upload.Status {
@@ -86,7 +86,6 @@ func (m *MediaApp) Confirm(
 	result, err := m.repo.Confirm(ctx, &domain.MediaConfirmParams{
 		UserID:     userID,
 		UploadID:   upload.ID,
-		ContentKey: contentKey,
 		ActualSize: info.Size,
 		Now:        now,
 		TotalLimit: m.cfg.TotalLimit,
@@ -97,11 +96,6 @@ func (m *MediaApp) Confirm(
 			_ = m.storage.Delete(upload.UploadKey)
 
 			return nil, domain.UploadExpired("upload expired")
-		case errors.Is(err, domain.ErrMediaKeyConflict):
-			_ = m.repo.ExpireUpload(ctx, upload.ID)
-			_ = m.storage.Delete(upload.UploadKey)
-
-			return nil, domain.InvalidData("invalid file key")
 		case errors.Is(err, domain.ErrMediaTotalQuotaExceeded):
 			_ = m.repo.ExpireUpload(ctx, upload.ID)
 			_ = m.storage.Delete(upload.UploadKey)

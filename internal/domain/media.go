@@ -28,7 +28,6 @@ type MediaUpload struct {
 
 type PresignMediaResponse struct {
 	Key     string       `json:"key"`
-	Exists  bool         `json:"exists"`
 	FileURL string       `json:"file_url"`
 	Size    int64        `json:"size"`
 	Upload  *MediaUpload `json:"upload,omitempty"`
@@ -97,7 +96,6 @@ type MediaUploadRecord struct {
 type MediaConfirmParams struct {
 	UserID     int
 	UploadID   int64
-	ContentKey string
 	ActualSize int64
 	Now        time.Time
 	TotalLimit int64
