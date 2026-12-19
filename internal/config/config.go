@@ -45,6 +45,18 @@ type Config struct {
 		Topic       string `mapstructure:"topic"`
 		Environment string `mapstructure:"environment"`
 	} `mapstructure:"push"`
+	Bunny struct {
+		Storage struct {
+			Zone             string `mapstructure:"zone"`
+			Password         string `mapstructure:"password"`
+			ReadOnlyPassword string `mapstructure:"read_only_password"`
+			Endpoint         string `mapstructure:"endpoint"`
+			Region           string `mapstructure:"region"`
+		} `mapstructure:"storage"`
+		CDN struct {
+			BaseURL string `mapstructure:"base_url"`
+		} `mapstructure:"cdn"`
+	} `mapstructure:"bunny"`
 }
 
 func LoadConfig(path string) *Config {
