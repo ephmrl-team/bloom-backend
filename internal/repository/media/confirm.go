@@ -127,9 +127,10 @@ func (r *MediaRepo) Confirm(
 		SET status = 'confirmed',
 			actual_size = $1,
 			charged_bytes = $1,
-			confirmed_at = $2
-		WHERE id = $3
-	`, p.ActualSize, p.Now, upload.ID); err != nil {
+			confirmed_at = $2,
+			meta = $3
+		WHERE id = $4
+	`, p.ActualSize, p.Now, p.Meta, upload.ID); err != nil {
 		return nil, err
 	}
 

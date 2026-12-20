@@ -20,6 +20,10 @@ func (m *MediaApp) Confirm(
 	if !objectstorage.ValidMediaContentKey(contentKey) {
 		return nil, domain.InvalidData("invalid file key")
 	}
+	meta := strings.TrimSpace(req.Meta)
+	if len(meta) > domain.MaxMediaMetaSize {
+		return nil, domain.InvalidData("metadata is too large")
+	}
 
 	unlock := m.locks.Lock(fmt.Sprintf("user/%d", userID))
 	defer unlock()
@@ -87,6 +91,7 @@ func (m *MediaApp) Confirm(
 		UserID:     userID,
 		UploadID:   upload.ID,
 		ActualSize: info.Size,
+		Meta:       meta,
 		Now:        now,
 		TotalLimit: m.cfg.TotalLimit,
 	}, copyFn)

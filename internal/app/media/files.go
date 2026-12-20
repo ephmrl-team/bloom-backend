@@ -41,6 +41,7 @@ func (m *MediaApp) ListFiles(ctx context.Context, userID int, beforeID int64, li
 			Key:       record.ContentKey,
 			FileURL:   m.storage.PublicURL(objectstorage.MediaKey(record.UploadKey)),
 			Size:      record.ActualSize,
+			Meta:      record.Meta,
 			CreatedAt: record.CreatedAt.UTC(),
 		}
 		if record.ConfirmedAt != nil {

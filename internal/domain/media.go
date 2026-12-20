@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+const MaxMediaMetaSize = 8 << 10
+
 var (
 	ErrMediaTotalQuotaExceeded = errors.New("media total quota exceeded")
 	ErrMediaTooManyPending     = errors.New("too many pending media uploads")
@@ -34,7 +36,8 @@ type PresignMediaResponse struct {
 }
 
 type ConfirmMediaRequest struct {
-	Key string `json:"key"`
+	Key  string `json:"key"`
+	Meta string `json:"meta,omitempty"`
 }
 
 type ConfirmMediaResponse struct {
@@ -64,6 +67,7 @@ type MediaFile struct {
 	Key         string     `json:"key"`
 	FileURL     string     `json:"file_url"`
 	Size        int64      `json:"size"`
+	Meta        string     `json:"meta,omitempty"`
 	CreatedAt   time.Time  `json:"created_at"`
 	ConfirmedAt *time.Time `json:"confirmed_at,omitempty"`
 }
@@ -103,6 +107,7 @@ type MediaUploadRecord struct {
 	ActualSize   int64     `db:"actual_size"`
 	ChargedBytes int64     `db:"charged_bytes"`
 	Status       string    `db:"status"`
+	Meta         string    `db:"meta"`
 	Day          time.Time `db:"day"`
 	ExpiresAt    time.Time `db:"expires_at"`
 	CreatedAt    time.Time `db:"created_at"`
@@ -112,6 +117,7 @@ type MediaConfirmParams struct {
 	UserID     int
 	UploadID   int64
 	ActualSize int64
+	Meta       string
 	Now        time.Time
 	TotalLimit int64
 }
@@ -140,6 +146,7 @@ type MediaFileRecord struct {
 	ActualSize   int64      `db:"actual_size"`
 	ChargedBytes int64      `db:"charged_bytes"`
 	Status       string     `db:"status"`
+	Meta         string     `db:"meta"`
 	CreatedAt    time.Time  `db:"created_at"`
 	ConfirmedAt  *time.Time `db:"confirmed_at"`
 }

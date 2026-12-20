@@ -9,7 +9,7 @@ import (
 func (r *MediaRepo) ListFiles(ctx context.Context, userID int, beforeID int64, limit int) ([]domain.MediaFileRecord, error) {
 	var items []domain.MediaFileRecord
 	err := r.db.SelectContext(ctx, &items, `
-		SELECT id, user_id, content_key, upload_key, actual_size, charged_bytes, status, created_at, confirmed_at
+		SELECT id, user_id, content_key, upload_key, actual_size, charged_bytes, status, meta, created_at, confirmed_at
 		FROM media_uploads
 		WHERE user_id = $1
 			AND status = 'confirmed'
