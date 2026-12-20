@@ -155,7 +155,11 @@ func main() {
 	reportHandler := reporthandler.NewReportHandler(reportApp)
 	mediaHandler := mediahandler.NewMediaHandler(mediaApp)
 
-	fiberApp := fiber.New()
+	fiberApp := fiber.New(fiber.Config{
+		ProxyHeader:             fiber.HeaderXForwardedFor,
+		EnableTrustedProxyCheck: true,
+		TrustedProxies:          []string{"127.0.0.1", "::1", "172.16.0.0/12"},
+	})
 
 	fiberApp.Use(recover.New(recover.Config{
 		EnableStackTrace: true,
