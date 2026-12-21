@@ -27,6 +27,12 @@ func (h *SessionHandler) DeleteSession(c *fiber.Ctx) error {
 			"message": appErr.Msg,
 		})
 	}
+	if deleteSessionErr != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "internal_error",
+			"message": "internal error",
+		})
+	}
 
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
 		"success": true,
