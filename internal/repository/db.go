@@ -26,5 +26,9 @@ func InitDB(cfg *config.Config) *sqlx.DB {
 		log.Fatalf("Database ping failed: %v", err)
 	}
 
+	db.SetMaxOpenConns(cfg.DatabaseMaxOpenConns())
+	db.SetMaxIdleConns(cfg.DatabaseMaxIdleConns())
+	db.SetConnMaxLifetime(cfg.DatabaseConnMaxLifetime())
+
 	return db
 }

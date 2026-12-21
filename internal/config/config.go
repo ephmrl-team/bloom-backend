@@ -13,12 +13,15 @@ type Config struct {
 		Port int
 	}
 	Database struct {
-		Driver   string
-		Host     string
-		Port     int
-		User     string
-		Password string
-		DBName   string `mapstructure:"dbname"`
+		Driver                 string
+		Host                   string
+		Port                   int
+		User                   string
+		Password               string
+		DBName                 string `mapstructure:"dbname"`
+		MaxOpenConns           int    `mapstructure:"max_open_conns"`
+		MaxIdleConns           int    `mapstructure:"max_idle_conns"`
+		ConnMaxLifetimeMinutes int    `mapstructure:"conn_max_lifetime_minutes"`
 	}
 	Redis struct {
 		Adress   string
@@ -85,6 +88,33 @@ func LoadConfig(path string) *Config {
 	}
 
 	return &cfg
+}
+
+const (
+	DefaultDBMaxOpenConns           = 25
+	DefaultDBMaxIdleConns           = 25
+	DefaultDBConnMaxLifetimeMinutes = 5
+)
+
+func (c *Config) DatabaseMaxOpenConns() int {
+	if c.Database.MaxOpenConns <= 0 {
+		return DefaultDBMaxOpenConns
+	}
+	return c.Database.MaxOpenConns
+}
+
+func (c *Config) DatabaseMaxIdleConns() int {
+	if c.Database.MaxIdleConns <= 0 {
+		return DefaultDBMaxIdleConns
+	}
+	return c.Database.MaxIdleConns
+}
+
+func (c *Config) DatabaseConnMaxLifetime() time.Duration {
+	if c.Database.ConnMaxLifetimeMinutes <= 0 {
+		return time.Duration(DefaultDBConnMaxLifetimeMinutes) * time.Minute
+	}
+	return time.Duration(c.Database.ConnMaxLifetimeMinutes) * time.Minute
 }
 
 func (c *Config) JWTExpireDuration() time.Duration {
