@@ -123,7 +123,6 @@ func (h *MessageHandler) Send(c *fiber.Ctx) error {
 			recipientIDs = append(recipientIDs, other.ID)
 			h.wsHub.SendToUser(other.ID, b)
 		}
-		h.wsHub.SendToUser(sessionUser.ID, b)
 	case "group":
 		members, err := h.chatApp.GetGroupMembers(c.Context(), chat.ID)
 		if appErr, ok := err.(*domain.AppError); ok {
@@ -141,6 +140,8 @@ func (h *MessageHandler) Send(c *fiber.Ctx) error {
 			h.wsHub.SendToUser(member.MemberID, b)
 		}
 	}
+
+	h.wsHub.SendToUser(sessionUser.ID, b)
 
 	if h.pushApp != nil && len(recipientIDs) > 0 {
 		senderName := sessionUser.Username
