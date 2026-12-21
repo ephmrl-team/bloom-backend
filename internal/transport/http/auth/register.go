@@ -91,6 +91,7 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 			"display_name":         user.DisplayName,
 			"description":          user.Description,
 			"avatar":               user.Avatar,
+			"avatar_thumbhash":     user.AvatarThumbhash,
 			"ml_kem768_public_key": user.MlKemPublicKey,
 			"x448_public_key":      user.EcdhPublicKey,
 			"ed448_public_key":     user.EdPublicKey,

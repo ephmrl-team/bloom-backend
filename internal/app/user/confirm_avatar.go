@@ -19,6 +19,15 @@ func (u *UserApp) ConfirmAvatar(
 		return nil, domain.InvalidData("invalid upload")
 	}
 
+	var thumbhash *string
+	if req.Thumbhash != nil && strings.TrimSpace(*req.Thumbhash) != "" {
+		normalized, ok := domain.NormalizeThumbhash(*req.Thumbhash)
+		if !ok {
+			return nil, domain.InvalidData("invalid thumbhash")
+		}
+		thumbhash = &normalized
+	}
+
 	pending, ok := u.uploads.Get(userID, key)
 	if !ok {
 		return nil, domain.InvalidData("invalid upload")
@@ -116,12 +125,14 @@ func (u *UserApp) ConfirmAvatar(
 	}
 
 	if currentUser.Avatar != nil && *currentUser.Avatar == filename {
-		u.discardUpload(key)
+		if req.Thumbhash == nil || thumbhashEqual(currentUser.AvatarThumbhash, thumbhash) {
+			u.discardUpload(key)
 
-		return currentUser, nil
+			return currentUser, nil
+		}
 	}
 
-	updatedUser, err := u.users.UpdateAvatar(currentUser.ID, filename)
+	updatedUser, err := u.users.UpdateAvatar(currentUser.ID, filename, thumbhash)
 	if err != nil {
 		return nil, domain.Failed("failed to update avatar")
 	}
@@ -152,4 +163,12 @@ func (u *UserApp) ConfirmAvatar(
 func (u *UserApp) discardUpload(key string) {
 	_ = u.storage.Delete(key)
 	u.uploads.Remove(key)
+}
+
+func thumbhashEqual(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+
+	return *a == *b
 }

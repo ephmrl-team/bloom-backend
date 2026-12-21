@@ -86,6 +86,7 @@ func (r *UserRepo) getUsersByIDsFromDB(ids []int) ([]domain.User, error) {
 			display_name,
 			description,
 			avatar,
+			avatar_thumbhash,
 			ml_kem_public_key,
 			ecdh_public_key,
 			ed_public_key,

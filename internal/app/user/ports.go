@@ -20,6 +20,6 @@ type UserRepo interface {
 	GetUsersByPublicIDs(ids []string) ([]domain.User, error)
 	GetUsersByIDs(ids []int) ([]domain.User, error)
 	DeleteAccount(ctx context.Context, userID int) ([]int, []int, error)
-	UpdateAvatar(id int, filename string) (*domain.User, error)
+	UpdateAvatar(id int, filename string, thumbhash *string) (*domain.User, error)
 	CountByAvatar(filename string) (int, error)
 }
