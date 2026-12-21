@@ -10,19 +10,17 @@ import (
 )
 
 const (
-	avatarPrefix    = "avatars/"
 	uploadPrefix    = "uploads/"
-	mediaPrefix     = "files/"
 	maxUploadKeyLen = 255
 )
 
 func MediaKey(uploadKey string) string {
 	idx := strings.LastIndex(uploadKey, "/")
 	if idx < 0 {
-		return mediaPrefix + uploadKey
+		return uploadKey
 	}
 
-	return mediaPrefix + uploadKey[idx+1:]
+	return uploadKey[idx+1:]
 }
 
 func ValidMediaContentKey(contentKey string) bool {
@@ -42,7 +40,7 @@ func ValidMediaContentKey(contentKey string) bool {
 }
 
 func AvatarKey(filename string) string {
-	return avatarPrefix + filename
+	return filename
 }
 
 func ImageFilename(data []byte, extension string) string {
