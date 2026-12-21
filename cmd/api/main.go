@@ -260,7 +260,7 @@ func main() {
 	fiberApp.Get("/metrics", middleware.TokenProtection(cfg.Metrics.PrometheusSecret), adaptor.HTTPHandler(promhttp.Handler()))
 
 	fiberApp.Get("/ws", websocket.New(handler.HandleWS(hub)))
-	fiberApp.Get("/exchange/ws", websocket.New(exchangehandler.HandleExchangeWS(hub, rdb)))
+	fiberApp.Get("/exchange/ws", websocket.New(exchangehandler.HandleExchangeWS(hub, exchangeApp)))
 
 	log.Fatal(fiberApp.Listen(fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)))
 }

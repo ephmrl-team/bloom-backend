@@ -1,12 +1,10 @@
 package exchange
 
 import (
-	"context"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/transport/ws/types"
 	"github.com/gofiber/websocket/v2"
-	"github.com/redis/go-redis/v9"
 )
 
 const (
@@ -14,7 +12,7 @@ const (
 	maxExchangeMessageSize = 64 << 10
 )
 
-func HandleExchangeWS(hub *types.Hub, rdb *redis.Client) func(c *websocket.Conn) {
+func HandleExchangeWS(hub *types.Hub, exchangeApp ExchangeApp) func(c *websocket.Conn) {
 	return func(c *websocket.Conn) {
 		defer c.Close()
 
@@ -24,21 +22,15 @@ func HandleExchangeWS(hub *types.Hub, rdb *redis.Client) func(c *websocket.Conn)
 			return
 		}
 
-		ctx := context.Background()
-
-		remaining, err := rdb.Decr(ctx, "exchange:session:"+roomID).Result()
+		ok, err := exchangeApp.ConsumeSession(roomID)
 		if err != nil {
 			_ = c.WriteMessage(websocket.TextMessage, []byte(`{"type":"message_error","message":"failed to validate room"}`))
 			return
 		}
 
-		if remaining < 0 {
+		if !ok {
 			_ = c.WriteMessage(websocket.TextMessage, []byte(`{"type":"message_error","message":"room is full, invalid or expired"}`))
 			return
-		}
-
-		if remaining == 0 {
-			_ = rdb.Del(ctx, "exchange:session:"+roomID)
 		}
 
 		client := types.NewClient(hub, c, 0, 0)

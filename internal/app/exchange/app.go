@@ -4,6 +4,8 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+const sessionKeyPrefix = "exchange:session:"
+
 type ExchangeApp struct {
 	sessionApp SessionApp
 	users      UserRepo

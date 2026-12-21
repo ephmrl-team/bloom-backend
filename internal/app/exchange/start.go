@@ -18,7 +18,7 @@ func (e *ExchangeApp) StartSession() (string, error) {
 
 	ctx := context.Background()
 
-	err = e.rdb.Set(ctx, "exchange:session:"+uuid.String(), "2", 1*time.Minute).Err()
+	err = e.rdb.Set(ctx, sessionKeyPrefix+uuid.String(), "2", 1*time.Minute).Err()
 	if err != nil {
 		logger.LogError(err.Error(), "exchange-app")
 		return "", domain.Failed("failed to save room ID")
