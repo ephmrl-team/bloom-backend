@@ -10,7 +10,8 @@ import (
 )
 
 const (
-	pongWait = 60 * time.Second
+	pongWait               = 60 * time.Second
+	maxExchangeMessageSize = 64 << 10
 )
 
 func HandleExchangeWS(hub *types.Hub, rdb *redis.Client) func(c *websocket.Conn) {
@@ -51,6 +52,7 @@ func HandleExchangeWS(hub *types.Hub, rdb *redis.Client) func(c *websocket.Conn)
 			client.Close()
 		}()
 
+		c.SetReadLimit(maxExchangeMessageSize)
 		c.SetReadDeadline(time.Now().Add(pongWait))
 		c.SetPongHandler(func(string) error {
 			c.SetReadDeadline(time.Now().Add(pongWait))

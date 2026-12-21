@@ -12,7 +12,8 @@ import (
 )
 
 const (
-	pongWait = 60 * time.Second
+	pongWait       = 60 * time.Second
+	maxMessageSize = 4 << 10
 )
 
 func HandleWS(hub *types.Hub) func(c *websocket.Conn) {
@@ -41,6 +42,7 @@ func HandleWS(hub *types.Hub) func(c *websocket.Conn) {
 			client.Close()
 		}()
 
+		c.SetReadLimit(maxMessageSize)
 		c.SetReadDeadline(time.Now().Add(pongWait))
 		c.SetPongHandler(func(string) error {
 			c.SetReadDeadline(time.Now().Add(pongWait))

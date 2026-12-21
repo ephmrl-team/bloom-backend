@@ -10,6 +10,10 @@ import (
 )
 
 func (m *MessageApp) Send(ctx context.Context, user_id int, message *domain.SocketMessage) (*domain.MessageWithReply, *domain.Chat, bool, error) {
+	if len(message.Ciphertext) > domain.MaxMessageCiphertextSize {
+		return nil, nil, false, domain.InvalidData("ciphertext too large")
+	}
+
 	chat, err := m.chats.GetChatByID(ctx, user_id, message.ChatID)
 	if err != nil {
 		return nil, nil, false, err
