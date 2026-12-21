@@ -1,6 +1,7 @@
 package userblock
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
@@ -17,7 +18,7 @@ func (r *UserBlockRepo) Upsert(blockerID, blockedID int) error {
 	_, err := r.db.Exec(query, blockerID, blockedID)
 	metrics.ObserveDB("user_block_upsert", time.Since(start), err)
 	if err == nil {
-		r.cache.Bump(nil, "block", "")
+		r.cache.BumpMany(nil, "block", []string{"user:" + strconv.Itoa(blockerID), "user:" + strconv.Itoa(blockedID)})
 	}
 	return err
 }

@@ -1,6 +1,7 @@
 package keys
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
@@ -27,6 +28,6 @@ func (k *KeysRepo) Create(keys *domain.EncryptedKeys) (*domain.EncryptedKeys, er
 		return nil, err
 	}
 
-	k.cache.Bump(nil, "keys", "")
+	k.cache.Bump(nil, "keys", "user:"+strconv.Itoa(keys.UserID))
 	return &created, nil
 }

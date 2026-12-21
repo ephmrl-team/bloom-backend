@@ -15,7 +15,7 @@ func (r *UserBlockRepo) IsBlockedBetween(userA, userB int) (bool, error) {
 	}
 	name := "between:" + strconv.Itoa(first) + ":" + strconv.Itoa(second)
 
-	blocked, err := cache.Remember(nil, r.cache, "block", "", name, cache.DefaultTTL, func() (*bool, error) {
+	blocked, err := cache.Remember(nil, r.cache, "block", "user:"+strconv.Itoa(first), name, cache.DefaultTTL, func() (*bool, error) {
 		query := `
 		SELECT EXISTS (
 			SELECT 1 FROM user_blocks

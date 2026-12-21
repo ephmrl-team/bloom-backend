@@ -13,7 +13,7 @@ import (
 
 func (r *GroupMemberRepo) GetByMemberAndChatID(ctx context.Context, memberID int, chatID int) (*domain.GroupMember, error) {
 	name := "member:" + strconv.Itoa(memberID) + ":chat:" + strconv.Itoa(chatID)
-	return cache.Remember(ctx, r.cache, "group", "", name, cache.DefaultTTL, func() (*domain.GroupMember, error) {
+	return cache.Remember(ctx, r.cache, "group", "chat:"+strconv.Itoa(chatID), name, cache.DefaultTTL, func() (*domain.GroupMember, error) {
 		start := time.Now()
 
 		query := `

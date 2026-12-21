@@ -3,6 +3,7 @@ package message
 import (
 	"database/sql"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
@@ -144,7 +145,7 @@ func (r *MessageRepo) Delete(chatID, messageID, userID int, forEveryone bool) (*
 	}
 
 	if created {
-		r.cache.Bump(nil, "message", "")
+		r.cache.Bump(nil, "message", "id:"+strconv.Itoa(messageID))
 		r.bumpChatData(chatID)
 	}
 

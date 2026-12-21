@@ -3,7 +3,6 @@ package pushdevice
 import (
 	"sort"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
@@ -25,31 +24,84 @@ func (r *PushDeviceRepo) GetByUserIDs(userIDs []int) ([]*domain.PushDevice, erro
 			unique = append(unique, id)
 		}
 	}
-	parts := make([]string, len(unique))
+
+	scopes := make([]string, len(unique))
 	for i, id := range unique {
-		parts[i] = strconv.Itoa(id)
+		scopes[i] = "user:" + strconv.Itoa(id)
 	}
-	name := "users:" + strings.Join(parts, ",")
 
-	devices, err := cache.Remember(nil, r.cache, "push", "", name, cache.DefaultTTL, func() (*[]*domain.PushDevice, error) {
-		devices := make([]*domain.PushDevice, 0)
+	versions, err := r.cache.Versions(nil, "push", scopes)
+	if err != nil {
+		return r.getDevicesByUserIDsFromDB(unique)
+	}
 
-		query := `
+	keys := make([]string, len(unique))
+	for i, scope := range scopes {
+		keys[i] = r.cache.Key("push", scope, "devices", versions[scope])
+	}
+
+	raw, hits, err := r.cache.GetMany(nil, keys)
+	if err != nil {
+		return r.getDevicesByUserIDsFromDB(unique)
+	}
+
+	devices := make([]*domain.PushDevice, 0)
+	missing := make([]int, 0)
+	for i, id := range unique {
+		if hits[i] {
+			if cached, err := cache.Decode[[]*domain.PushDevice](raw[i]); err == nil {
+				devices = append(devices, cached...)
+				continue
+			}
+		}
+		missing = append(missing, id)
+	}
+
+	if len(missing) == 0 {
+		return devices, nil
+	}
+
+	fetched, err := r.getDevicesByUserIDsFromDB(missing)
+	if err != nil {
+		return nil, err
+	}
+	devices = append(devices, fetched...)
+
+	byUser := make(map[int][]*domain.PushDevice, len(missing))
+	for _, device := range fetched {
+		byUser[device.UserID] = append(byUser[device.UserID], device)
+	}
+
+	items := make(map[string]any, len(missing))
+	for _, id := range missing {
+		scope := "user:" + strconv.Itoa(id)
+		list := byUser[id]
+		if list == nil {
+			list = []*domain.PushDevice{}
+		}
+		items[r.cache.Key("push", scope, "devices", versions[scope])] = list
+	}
+	if err := r.cache.SetMany(nil, items, cache.DefaultTTL); err != nil {
+		metrics.ObserveCache("push_device_get_by_user_ids_set", err)
+	}
+
+	return devices, nil
+}
+
+func (r *PushDeviceRepo) getDevicesByUserIDsFromDB(userIDs []int) ([]*domain.PushDevice, error) {
+	devices := make([]*domain.PushDevice, 0)
+
+	query := `
 		SELECT id, user_id, token, platform, environment, session_id, created_at, updated_at
 		FROM push_devices
 		WHERE user_id = ANY($1)
 	`
 
-		start := time.Now()
-		err := r.db.Select(&devices, query, pq.Array(userIDs))
-		metrics.ObserveDB("push_device_get_by_user_ids", time.Since(start), err)
-		if err != nil {
-			return nil, err
-		}
-		return &devices, nil
-	})
+	start := time.Now()
+	err := r.db.Select(&devices, query, pq.Array(userIDs))
+	metrics.ObserveDB("push_device_get_by_user_ids", time.Since(start), err)
 	if err != nil {
 		return nil, err
 	}
-	return *devices, nil
+	return devices, nil
 }

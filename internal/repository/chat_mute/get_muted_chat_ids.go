@@ -24,7 +24,7 @@ func (r *ChatMuteRepo) GetMutedChatIDs(userID int, chatIDs []int) (map[int]bool,
 	}
 	name := "chats:" + strconv.Itoa(userID) + ":" + strings.Join(parts, ",")
 
-	result, err := cache.Remember(nil, r.cache, "mute", "", name, cache.DefaultTTL, func() (*map[int]bool, error) {
+	result, err := cache.Remember(nil, r.cache, "mute", "user:"+strconv.Itoa(userID), name, cache.DefaultTTL, func() (*map[int]bool, error) {
 		query := `
 		SELECT chat_id
 		FROM chat_mute_state

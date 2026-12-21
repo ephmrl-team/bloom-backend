@@ -24,7 +24,7 @@ func (r *UserBlockRepo) GetBlockedIDs(userA int, targetIDs []int) (map[int]bool,
 	}
 	name := "blocked:" + strconv.Itoa(userA) + ":" + strings.Join(parts, ",")
 
-	result, err := cache.Remember(nil, r.cache, "block", "", name, cache.DefaultTTL, func() (*map[int]bool, error) {
+	result, err := cache.Remember(nil, r.cache, "block", "user:"+strconv.Itoa(userA), name, cache.DefaultTTL, func() (*map[int]bool, error) {
 		query := `
 		SELECT t.target_id
 		FROM unnest($2::int[]) AS t(target_id)

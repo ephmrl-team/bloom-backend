@@ -2,9 +2,12 @@ package user
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"strconv"
 	"time"
 
+	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 	"github.com/lib/pq"
 )
@@ -20,6 +23,13 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 		return nil, nil, err
 	}
 	defer tx.Rollback()
+
+	var deletedUser domain.User
+	err = tx.GetContext(ctx, &deletedUser, `SELECT id, public_id, auth_lookup_id, username FROM users WHERE id = $1`, userID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		metrics.ObserveDB("user_delete_account", time.Since(start), err)
+		return nil, nil, err
+	}
 
 	rows, err := tx.QueryContext(ctx, `
 		SELECT
@@ -77,28 +87,10 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 	}
 	readStateRows.Close()
 
-	if len(deletedChatIDs) > 0 {
-		chatIDs := pq.Array(deletedChatIDs)
-		if _, err := tx.ExecContext(ctx, `DELETE FROM messages WHERE chat_id = ANY($1)`, chatIDs); err != nil {
-			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
-		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM chat_read_state WHERE chat_id = ANY($1) OR user_id = $2`, chatIDs, userID); err != nil {
-			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
-		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM chat_mute_state WHERE chat_id = ANY($1) OR user_id = $2`, chatIDs, userID); err != nil {
-			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
-		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM chat_pin_state WHERE chat_id = ANY($1) OR user_id = $2`, chatIDs, userID); err != nil {
-			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
-		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM chats WHERE id = ANY($1)`, chatIDs); err != nil {
-			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
-		}
+	memberChatIDs := []int{}
+	if err := tx.SelectContext(ctx, &memberChatIDs, `SELECT DISTINCT chat_id FROM group_members WHERE member_id = $1`, userID); err != nil {
+		metrics.ObserveDB("user_delete_account", time.Since(start), err)
+		return nil, nil, err
 	}
 
 	creatorRows, err := tx.QueryContext(ctx, `
@@ -125,6 +117,106 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 		return nil, nil, err
 	}
 	creatorRows.Close()
+
+	deletedGroupChatIDs := []int{}
+	if len(creatorChatIDs) > 0 {
+		if err := tx.SelectContext(ctx, &deletedGroupChatIDs, `
+			SELECT c.id
+			FROM chats c
+			WHERE c.id = ANY($1)
+			  AND NOT EXISTS (
+				SELECT 1 FROM group_members gm
+				WHERE gm.chat_id = c.id AND gm.member_id <> $2
+			  )
+		`, pq.Array(creatorChatIDs), userID); err != nil {
+			metrics.ObserveDB("user_delete_account", time.Since(start), err)
+			return nil, nil, err
+		}
+	}
+
+	allDeletedChatIDs := make([]int, 0, len(deletedChatIDs)+len(deletedGroupChatIDs))
+	seenDeletedChat := make(map[int]bool, cap(allDeletedChatIDs))
+	for _, chatID := range append(append([]int{}, deletedChatIDs...), deletedGroupChatIDs...) {
+		if seenDeletedChat[chatID] {
+			continue
+		}
+		seenDeletedChat[chatID] = true
+		allDeletedChatIDs = append(allDeletedChatIDs, chatID)
+	}
+
+	messageIDs := []int{}
+	if len(allDeletedChatIDs) > 0 {
+		if err := tx.SelectContext(ctx, &messageIDs, `SELECT id FROM messages WHERE chat_id = ANY($1)`, pq.Array(allDeletedChatIDs)); err != nil {
+			metrics.ObserveDB("user_delete_account", time.Since(start), err)
+			return nil, nil, err
+		}
+	}
+
+	muteUserIDs := []int{}
+	if len(deletedChatIDs) > 0 {
+		if err := tx.SelectContext(ctx, &muteUserIDs, `SELECT DISTINCT user_id FROM chat_mute_state WHERE chat_id = ANY($1) OR user_id = $2`, pq.Array(deletedChatIDs), userID); err != nil {
+			metrics.ObserveDB("user_delete_account", time.Since(start), err)
+			return nil, nil, err
+		}
+	} else {
+		if err := tx.SelectContext(ctx, &muteUserIDs, `SELECT DISTINCT user_id FROM chat_mute_state WHERE user_id = $1`, userID); err != nil {
+			metrics.ObserveDB("user_delete_account", time.Since(start), err)
+			return nil, nil, err
+		}
+	}
+
+	userMutedChatIDs := []int{}
+	if err := tx.SelectContext(ctx, &userMutedChatIDs, `SELECT chat_id FROM chat_mute_state WHERE user_id = $1`, userID); err != nil {
+		metrics.ObserveDB("user_delete_account", time.Since(start), err)
+		return nil, nil, err
+	}
+
+	pinUserIDs := []int{}
+	if len(deletedChatIDs) > 0 {
+		if err := tx.SelectContext(ctx, &pinUserIDs, `SELECT DISTINCT user_id FROM chat_pin_state WHERE chat_id = ANY($1) OR user_id = $2`, pq.Array(deletedChatIDs), userID); err != nil {
+			metrics.ObserveDB("user_delete_account", time.Since(start), err)
+			return nil, nil, err
+		}
+	} else {
+		if err := tx.SelectContext(ctx, &pinUserIDs, `SELECT DISTINCT user_id FROM chat_pin_state WHERE user_id = $1`, userID); err != nil {
+			metrics.ObserveDB("user_delete_account", time.Since(start), err)
+			return nil, nil, err
+		}
+	}
+
+	blockPeerIDs := []int{}
+	if err := tx.SelectContext(ctx, &blockPeerIDs, `
+		SELECT CASE WHEN blocker_id = $1 THEN blocked_id ELSE blocker_id END
+		FROM user_blocks
+		WHERE blocker_id = $1 OR blocked_id = $1
+	`, userID); err != nil {
+		metrics.ObserveDB("user_delete_account", time.Since(start), err)
+		return nil, nil, err
+	}
+
+	if len(deletedChatIDs) > 0 {
+		chatIDs := pq.Array(deletedChatIDs)
+		if _, err := tx.ExecContext(ctx, `DELETE FROM messages WHERE chat_id = ANY($1)`, chatIDs); err != nil {
+			metrics.ObserveDB("user_delete_account", time.Since(start), err)
+			return nil, nil, err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM chat_read_state WHERE chat_id = ANY($1) OR user_id = $2`, chatIDs, userID); err != nil {
+			metrics.ObserveDB("user_delete_account", time.Since(start), err)
+			return nil, nil, err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM chat_mute_state WHERE chat_id = ANY($1) OR user_id = $2`, chatIDs, userID); err != nil {
+			metrics.ObserveDB("user_delete_account", time.Since(start), err)
+			return nil, nil, err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM chat_pin_state WHERE chat_id = ANY($1) OR user_id = $2`, chatIDs, userID); err != nil {
+			metrics.ObserveDB("user_delete_account", time.Since(start), err)
+			return nil, nil, err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM chats WHERE id = ANY($1)`, chatIDs); err != nil {
+			metrics.ObserveDB("user_delete_account", time.Since(start), err)
+			return nil, nil, err
+		}
+	}
 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM group_encrypted_keys WHERE member_id = $1`, userID); err != nil {
 		metrics.ObserveDB("user_delete_account", time.Since(start), err)
@@ -239,15 +331,13 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 		return nil, nil, err
 	}
 
-	r.invalidateUsers()
-	r.cache.Bump(ctx, "keys", "")
-	r.cache.Bump(ctx, "group", "")
-	r.cache.Bump(ctx, "chat", "")
-	r.cache.Bump(ctx, "block", "")
-	r.cache.Bump(ctx, "mute", "")
-	r.cache.Bump(ctx, "pin", "")
-	r.cache.Bump(ctx, "message", "")
-	r.cache.Bump(ctx, "push", "")
+	if deletedUser.ID != 0 {
+		r.bumpUser(ctx, &deletedUser)
+	} else {
+		r.bumpUserScopes(ctx, userIDScope(userID))
+	}
+	r.cache.Bump(ctx, "keys", "user:"+strconv.Itoa(userID))
+	r.cache.Bump(ctx, "push", "user:"+strconv.Itoa(userID))
 	r.cache.Bump(ctx, "session", "user:"+strconv.Itoa(userID))
 	r.cache.Bump(ctx, "session", "list")
 	for _, token := range deletedSessionTokens {
@@ -256,6 +346,78 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 	for _, sessionID := range deletedSessionIDs {
 		r.cache.Bump(ctx, "session", "id:"+strconv.Itoa(sessionID))
 	}
+
+	groupScopes := make([]string, 0, len(memberChatIDs)+len(creatorChatIDs))
+	seenGroup := make(map[int]bool)
+	for _, chatID := range append(append([]int{}, memberChatIDs...), creatorChatIDs...) {
+		if seenGroup[chatID] {
+			continue
+		}
+		seenGroup[chatID] = true
+		groupScopes = append(groupScopes, "chat:"+strconv.Itoa(chatID))
+	}
+	r.cache.BumpMany(ctx, "group", groupScopes)
+
+	chatScopes := make([]string, 0, len(deletedChatIDs)+len(creatorChatIDs))
+	seenChat := make(map[int]bool)
+	for _, chatID := range append(append([]int{}, deletedChatIDs...), creatorChatIDs...) {
+		if seenChat[chatID] {
+			continue
+		}
+		seenChat[chatID] = true
+		chatScopes = append(chatScopes, "id:"+strconv.Itoa(chatID))
+	}
+	r.cache.BumpMany(ctx, "chat", chatScopes)
+
+	messageScopes := make([]string, 0, len(messageIDs))
+	for _, messageID := range messageIDs {
+		messageScopes = append(messageScopes, "id:"+strconv.Itoa(messageID))
+	}
+	r.cache.BumpMany(ctx, "message", messageScopes)
+
+	muteScopes := make([]string, 0, len(muteUserIDs)+len(deletedChatIDs)+len(userMutedChatIDs)+1)
+	seenMute := make(map[string]bool)
+	addMuteScope := func(scope string) {
+		if seenMute[scope] {
+			return
+		}
+		seenMute[scope] = true
+		muteScopes = append(muteScopes, scope)
+	}
+	addMuteScope("user:" + strconv.Itoa(userID))
+	for _, id := range muteUserIDs {
+		addMuteScope("user:" + strconv.Itoa(id))
+	}
+	for _, chatID := range append(append([]int{}, deletedChatIDs...), userMutedChatIDs...) {
+		addMuteScope("chat:" + strconv.Itoa(chatID))
+	}
+	r.cache.BumpMany(ctx, "mute", muteScopes)
+
+	pinScopes := make([]string, 0, len(pinUserIDs)+1)
+	seenPin := make(map[int]bool)
+	seenPin[userID] = true
+	pinScopes = append(pinScopes, "user:"+strconv.Itoa(userID))
+	for _, id := range pinUserIDs {
+		if seenPin[id] {
+			continue
+		}
+		seenPin[id] = true
+		pinScopes = append(pinScopes, "user:"+strconv.Itoa(id))
+	}
+	r.cache.BumpMany(ctx, "pin", pinScopes)
+
+	blockScopes := make([]string, 0, len(blockPeerIDs)+1)
+	seenBlock := make(map[int]bool)
+	seenBlock[userID] = true
+	blockScopes = append(blockScopes, "user:"+strconv.Itoa(userID))
+	for _, id := range blockPeerIDs {
+		if seenBlock[id] {
+			continue
+		}
+		seenBlock[id] = true
+		blockScopes = append(blockScopes, "user:"+strconv.Itoa(id))
+	}
+	r.cache.BumpMany(ctx, "block", blockScopes)
 
 	chatDataScopes := make([]string, 0, len(deletedChatIDs)+len(creatorChatIDs)+len(userReadStateChatIDs))
 	seenChatData := make(map[int]bool, cap(chatDataScopes))

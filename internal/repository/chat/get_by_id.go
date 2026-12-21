@@ -10,7 +10,7 @@ import (
 )
 
 func (r *ChatRepo) GetByID(id int) (*domain.Chat, error) {
-	row, err := cache.Remember(nil, r.cache, "chat", "", "id:"+strconv.Itoa(id), cache.DefaultTTL, func() (*cachedChatRow, error) {
+	row, err := cache.Remember(nil, r.cache, "chat", "id:"+strconv.Itoa(id), "chat", cache.DefaultTTL, func() (*cachedChatRow, error) {
 		query := `SELECT id, members, handshake, type, title, created_at FROM chats WHERE id=$1`
 
 		var row cachedChatRow

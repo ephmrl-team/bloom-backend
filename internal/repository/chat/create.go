@@ -2,6 +2,7 @@ package chat
 
 import (
 	"encoding/json"
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
@@ -85,6 +86,6 @@ func (r *ChatRepo) Create(chat *domain.RawChat) (*domain.Chat, error) {
 		}
 	}
 
-	r.cache.Bump(nil, "chat", "")
+	r.cache.Bump(nil, "chat", "id:"+strconv.Itoa(created.ID))
 	return &created, nil
 }

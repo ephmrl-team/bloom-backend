@@ -11,7 +11,7 @@ import (
 
 func (r *ChatPinRepo) GetChatPinInfo(chatID, userID int) (*domain.ChatPinInfo, error) {
 	name := "info:" + strconv.Itoa(chatID) + ":" + strconv.Itoa(userID)
-	return cache.Remember(nil, r.cache, "pin", "", name, cache.DefaultTTL, func() (*domain.ChatPinInfo, error) {
+	return cache.Remember(nil, r.cache, "pin", "user:"+strconv.Itoa(userID), name, cache.DefaultTTL, func() (*domain.ChatPinInfo, error) {
 		query := `
 		SELECT (s.chat_id IS NOT NULL) AS is_pinned
 		FROM (VALUES ($1::int, $2::int)) AS p(chat_id, user_id)

@@ -10,8 +10,9 @@ import (
 )
 
 func (r *MessageRepo) GetByID(id, userID int) (*domain.Message, error) {
-	key := "id:" + strconv.Itoa(id) + ":user:" + strconv.Itoa(userID)
-	return cache.Remember(nil, r.cache, "message", "", key, cache.DefaultTTL, func() (*domain.Message, error) {
+	scope := "id:" + strconv.Itoa(id)
+	name := "user:" + strconv.Itoa(userID)
+	return cache.Remember(nil, r.cache, "message", scope, name, cache.DefaultTTL, func() (*domain.Message, error) {
 		var message domain.Message
 
 		query := `SELECT

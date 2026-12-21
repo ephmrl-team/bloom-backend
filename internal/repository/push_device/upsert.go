@@ -1,6 +1,9 @@
 package pushdevice
 
 import (
+	"database/sql"
+	"errors"
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
@@ -8,6 +11,15 @@ import (
 )
 
 func (r *PushDeviceRepo) Upsert(device *domain.PushDevice) error {
+	start := time.Now()
+
+	var oldUserID int
+	err := r.db.Get(&oldUserID, `SELECT user_id FROM push_devices WHERE token = $1`, device.Token)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		metrics.ObserveDB("push_device_upsert", time.Since(start), err)
+		return err
+	}
+
 	query := `
 		INSERT INTO push_devices (user_id, token, platform, environment, session_id, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6)
@@ -19,11 +31,14 @@ func (r *PushDeviceRepo) Upsert(device *domain.PushDevice) error {
 			updated_at = EXCLUDED.updated_at
 	`
 
-	start := time.Now()
-	_, err := r.db.Exec(query, device.UserID, device.Token, device.Platform, device.Environment, device.SessionID, time.Now().UTC())
+	_, err = r.db.Exec(query, device.UserID, device.Token, device.Platform, device.Environment, device.SessionID, time.Now().UTC())
 	metrics.ObserveDB("push_device_upsert", time.Since(start), err)
 	if err == nil {
-		r.cache.Bump(nil, "push", "")
+		scopes := []string{"user:" + strconv.Itoa(device.UserID)}
+		if oldUserID != 0 && oldUserID != device.UserID {
+			scopes = append(scopes, "user:"+strconv.Itoa(oldUserID))
+		}
+		r.cache.BumpMany(nil, "push", scopes)
 	}
 	return err
 }

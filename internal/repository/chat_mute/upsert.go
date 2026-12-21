@@ -1,6 +1,7 @@
 package chatmute
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
@@ -28,6 +29,6 @@ func (r *ChatMuteRepo) Upsert(chatID, userID int) (*domain.ChatMuteState, error)
 		return nil, err
 	}
 
-	r.cache.Bump(nil, "mute", "")
+	r.cache.BumpMany(nil, "mute", []string{"user:" + strconv.Itoa(userID), "chat:" + strconv.Itoa(chatID)})
 	return &state, nil
 }

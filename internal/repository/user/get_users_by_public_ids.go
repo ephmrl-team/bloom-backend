@@ -23,14 +23,19 @@ func (r *UserRepo) GetUsersByPublicIDs(ids []string) ([]domain.User, error) {
 		}
 	}
 
-	version, err := r.cache.Version(nil, "user", "")
+	scopes := make([]string, len(unique))
+	for i, id := range unique {
+		scopes[i] = userPublicScope(id)
+	}
+
+	versions, err := r.cache.Versions(nil, "user", scopes)
 	if err != nil {
 		return r.getUsersByPublicIDsFromDB(unique)
 	}
 
 	keys := make([]string, len(unique))
-	for i, id := range unique {
-		keys[i] = r.cache.Key("user", "", "public:"+id, version)
+	for i, scope := range scopes {
+		keys[i] = r.cache.Key("user", scope, "user", versions[scope])
 	}
 
 	raw, hits, err := r.cache.GetMany(nil, keys)
@@ -63,7 +68,8 @@ func (r *UserRepo) GetUsersByPublicIDs(ids []string) ([]domain.User, error) {
 	if len(fetched) > 0 {
 		items := make(map[string]any, len(fetched))
 		for _, user := range fetched {
-			items[r.cache.Key("user", "", "public:"+user.PublicID, version)] = user
+			scope := userPublicScope(user.PublicID)
+			items[r.cache.Key("user", scope, "user", versions[scope])] = user
 		}
 		if err := r.cache.SetMany(nil, items, cache.DefaultTTL); err != nil {
 			metrics.ObserveCache("user_get_by_public_ids_set", err)

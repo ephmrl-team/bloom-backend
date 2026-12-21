@@ -2,6 +2,7 @@ package chat
 
 import (
 	"encoding/json"
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
@@ -52,7 +53,7 @@ func (r *ChatRepo) UpdateChat(chat *domain.Chat) error {
 
 	metrics.ObserveDB("chat_update", duration, dbErr)
 	if dbErr == nil {
-		r.cache.Bump(nil, "chat", "")
+		r.cache.Bump(nil, "chat", "id:"+strconv.Itoa(chat.ID))
 	}
 
 	return dbErr

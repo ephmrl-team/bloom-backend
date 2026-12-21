@@ -17,6 +17,24 @@ func (r *ChatRepo) Delete(id int) error {
 	}
 	defer tx.Rollback()
 
+	messageIDs := []int{}
+	if err := tx.Select(&messageIDs, `SELECT id FROM messages WHERE chat_id = $1`, id); err != nil {
+		metrics.ObserveDB("chat_delete", time.Since(start), err)
+		return err
+	}
+
+	muteUserIDs := []int{}
+	if err := tx.Select(&muteUserIDs, `SELECT user_id FROM chat_mute_state WHERE chat_id = $1`, id); err != nil {
+		metrics.ObserveDB("chat_delete", time.Since(start), err)
+		return err
+	}
+
+	pinUserIDs := []int{}
+	if err := tx.Select(&pinUserIDs, `SELECT user_id FROM chat_pin_state WHERE chat_id = $1`, id); err != nil {
+		metrics.ObserveDB("chat_delete", time.Since(start), err)
+		return err
+	}
+
 	if _, err = tx.Exec(`DELETE FROM chat_read_state WHERE chat_id = $1`, id); err != nil {
 		metrics.ObserveDB("chat_delete", time.Since(start), err)
 		return err
@@ -43,12 +61,31 @@ func (r *ChatRepo) Delete(id int) error {
 		return err
 	}
 
-	r.cache.Bump(nil, "chat", "")
-	r.cache.Bump(nil, "group", "")
-	r.cache.Bump(nil, "message", "")
-	r.cache.Bump(nil, "mute", "")
-	r.cache.Bump(nil, "pin", "")
-	r.cache.Bump(nil, "chatdata", "chat:"+strconv.Itoa(id))
+	chatScope := "id:" + strconv.Itoa(id)
+	chatDataScope := "chat:" + strconv.Itoa(id)
+
+	r.cache.Bump(nil, "chat", chatScope)
+	r.cache.Bump(nil, "group", chatDataScope)
+	r.cache.Bump(nil, "chatdata", chatDataScope)
+
+	messageScopes := make([]string, 0, len(messageIDs))
+	for _, messageID := range messageIDs {
+		messageScopes = append(messageScopes, "id:"+strconv.Itoa(messageID))
+	}
+	r.cache.BumpMany(nil, "message", messageScopes)
+
+	muteScopes := make([]string, 0, len(muteUserIDs)+1)
+	muteScopes = append(muteScopes, chatDataScope)
+	for _, userID := range muteUserIDs {
+		muteScopes = append(muteScopes, "user:"+strconv.Itoa(userID))
+	}
+	r.cache.BumpMany(nil, "mute", muteScopes)
+
+	pinScopes := make([]string, 0, len(pinUserIDs))
+	for _, userID := range pinUserIDs {
+		pinScopes = append(pinScopes, "user:"+strconv.Itoa(userID))
+	}
+	r.cache.BumpMany(nil, "pin", pinScopes)
 
 	return nil
 }

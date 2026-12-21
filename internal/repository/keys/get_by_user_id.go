@@ -10,8 +10,7 @@ import (
 )
 
 func (k *KeysRepo) GetByUserID(user_id int, keys_type string) (*domain.EncryptedKeys, error) {
-	name := "user:" + strconv.Itoa(user_id) + ":type:" + keys_type
-	return cache.Remember(nil, k.cache, "keys", "", name, cache.DefaultTTL, func() (*domain.EncryptedKeys, error) {
+	return cache.Remember(nil, k.cache, "keys", "user:"+strconv.Itoa(user_id), "type:"+keys_type, cache.DefaultTTL, func() (*domain.EncryptedKeys, error) {
 		var keys domain.EncryptedKeys
 
 		query := `SELECT user_id, type, version, ciphertext, nonce, salt, signature FROM keys WHERE user_id = $1 AND type = $2`

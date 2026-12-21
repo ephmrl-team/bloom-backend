@@ -25,16 +25,20 @@ func (r *MessageRepo) GetByIDs(ids []int, userID int) (map[int]*domain.Message, 
 		}
 	}
 
-	userPart := ":user:" + strconv.Itoa(userID)
+	name := "user:" + strconv.Itoa(userID)
+	scopes := make([]string, len(unique))
+	for i, id := range unique {
+		scopes[i] = "id:" + strconv.Itoa(id)
+	}
 
-	version, err := r.cache.Version(nil, "message", "")
+	versions, err := r.cache.Versions(nil, "message", scopes)
 	if err != nil {
 		return r.getByIDsFromDB(unique, userID)
 	}
 
 	keys := make([]string, len(unique))
-	for i, id := range unique {
-		keys[i] = r.cache.Key("message", "", "id:"+strconv.Itoa(id)+userPart, version)
+	for i, scope := range scopes {
+		keys[i] = r.cache.Key("message", scope, name, versions[scope])
 	}
 
 	raw, hits, err := r.cache.GetMany(nil, keys)
@@ -65,7 +69,8 @@ func (r *MessageRepo) GetByIDs(ids []int, userID int) (map[int]*domain.Message, 
 	items := make(map[string]any, len(messages))
 	for id, message := range messages {
 		result[id] = message
-		items[r.cache.Key("message", "", "id:"+strconv.Itoa(id)+userPart, version)] = message
+		scope := "id:" + strconv.Itoa(id)
+		items[r.cache.Key("message", scope, name, versions[scope])] = message
 	}
 	if err := r.cache.SetMany(nil, items, cache.DefaultTTL); err != nil {
 		metrics.ObserveCache("message_get_by_ids_set", err)

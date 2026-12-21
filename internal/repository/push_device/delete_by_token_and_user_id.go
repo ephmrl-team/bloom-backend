@@ -1,6 +1,7 @@
 package pushdevice
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
@@ -13,7 +14,7 @@ func (r *PushDeviceRepo) DeleteByTokenAndUserID(token string, userID int) error 
 	_, err := r.db.Exec(query, token, userID)
 	metrics.ObserveDB("push_device_delete_by_token_and_user_id", time.Since(start), err)
 	if err == nil {
-		r.cache.Bump(nil, "push", "")
+		r.cache.Bump(nil, "push", "user:"+strconv.Itoa(userID))
 	}
 	return err
 }

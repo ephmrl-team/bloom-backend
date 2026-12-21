@@ -27,6 +27,6 @@ func (r *UserRepo) Create(user *domain.User) (*domain.User, error) {
 		return nil, err
 	}
 
-	r.invalidateUsers()
+	r.bumpUser(nil, &created)
 	return &created, nil
 }

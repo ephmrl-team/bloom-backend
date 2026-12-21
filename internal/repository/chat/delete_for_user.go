@@ -38,6 +38,12 @@ func (r *ChatRepo) DeleteForUser(chatID, userID int) (*domain.ChatDeletion, erro
 		return nil, err
 	}
 
+	messageIDs := []int{}
+	if err := tx.Select(&messageIDs, `SELECT id FROM messages WHERE chat_id = $1`, chatID); err != nil {
+		metrics.ObserveDB("chat_delete_for_user", time.Since(start), err)
+		return nil, err
+	}
+
 	if _, err := tx.Exec(`
 		UPDATE chat_read_state
 		SET last_read_message_id = NULL
@@ -71,11 +77,19 @@ func (r *ChatRepo) DeleteForUser(chatID, userID int) (*domain.ChatDeletion, erro
 
 	deletion.ForEveryone = false
 
-	r.cache.Bump(nil, "chat", "")
-	r.cache.Bump(nil, "message", "")
-	r.cache.Bump(nil, "mute", "")
-	r.cache.Bump(nil, "pin", "")
 	r.cache.Bump(nil, "chatdata", "chat:"+strconv.Itoa(chatID))
+
+	messageScopes := make([]string, 0, len(messageIDs))
+	for _, messageID := range messageIDs {
+		messageScopes = append(messageScopes, "id:"+strconv.Itoa(messageID))
+	}
+	r.cache.BumpMany(nil, "message", messageScopes)
+
+	r.cache.BumpMany(nil, "mute", []string{
+		"user:" + strconv.Itoa(userID),
+		"chat:" + strconv.Itoa(chatID),
+	})
+	r.cache.Bump(nil, "pin", "user:"+strconv.Itoa(userID))
 
 	return &deletion, nil
 }

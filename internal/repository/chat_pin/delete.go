@@ -1,6 +1,7 @@
 package chatpin
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
@@ -13,7 +14,7 @@ func (r *ChatPinRepo) Delete(chatID, userID int) error {
 	_, err := r.db.Exec(query, chatID, userID)
 	metrics.ObserveDB("chat_pin_state_delete", time.Since(start), err)
 	if err == nil {
-		r.cache.Bump(nil, "pin", "")
+		r.cache.Bump(nil, "pin", "user:"+strconv.Itoa(userID))
 	}
 	return err
 }

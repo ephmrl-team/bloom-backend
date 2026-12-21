@@ -30,7 +30,7 @@ func (r *UserBlockRepo) GetBlockInfos(viewerID int, targetIDs []int) (map[int]*d
 	}
 	name := "infos:" + strconv.Itoa(viewerID) + ":" + strings.Join(parts, ",")
 
-	result, err := cache.Remember(nil, r.cache, "block", "", name, cache.DefaultTTL, func() (*map[int]*domain.UserBlockInfo, error) {
+	result, err := cache.Remember(nil, r.cache, "block", "user:"+strconv.Itoa(viewerID), name, cache.DefaultTTL, func() (*map[int]*domain.UserBlockInfo, error) {
 		query := `
 		SELECT
 			t.target_id,

@@ -12,7 +12,7 @@ import (
 )
 
 func (r *GroupMemberRepo) GetByGroupID(ctx context.Context, chatID int) ([]domain.GroupMember, error) {
-	members, err := cache.Remember(ctx, r.cache, "group", "", "group:"+strconv.Itoa(chatID), cache.DefaultTTL, func() (*[]domain.GroupMember, error) {
+	members, err := cache.Remember(ctx, r.cache, "group", "chat:"+strconv.Itoa(chatID), "members", cache.DefaultTTL, func() (*[]domain.GroupMember, error) {
 		start := time.Now()
 
 		query := `

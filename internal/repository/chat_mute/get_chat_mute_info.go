@@ -11,7 +11,7 @@ import (
 
 func (r *ChatMuteRepo) GetChatMuteInfo(chatID, userID int) (*domain.ChatMuteInfo, error) {
 	name := "info:" + strconv.Itoa(chatID) + ":" + strconv.Itoa(userID)
-	return cache.Remember(nil, r.cache, "mute", "", name, cache.DefaultTTL, func() (*domain.ChatMuteInfo, error) {
+	return cache.Remember(nil, r.cache, "mute", "user:"+strconv.Itoa(userID), name, cache.DefaultTTL, func() (*domain.ChatMuteInfo, error) {
 		query := `
 		SELECT (s.chat_id IS NOT NULL) AS is_muted
 		FROM (VALUES ($1::int, $2::int)) AS p(chat_id, user_id)

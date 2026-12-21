@@ -11,7 +11,7 @@ import (
 
 func (r *UserBlockRepo) GetBlockInfo(viewerID, targetID int) (*domain.UserBlockInfo, error) {
 	name := "info:" + strconv.Itoa(viewerID) + ":" + strconv.Itoa(targetID)
-	return cache.Remember(nil, r.cache, "block", "", name, cache.DefaultTTL, func() (*domain.UserBlockInfo, error) {
+	return cache.Remember(nil, r.cache, "block", "user:"+strconv.Itoa(viewerID), name, cache.DefaultTTL, func() (*domain.UserBlockInfo, error) {
 		query := `
 		SELECT
 			EXISTS (SELECT 1 FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2) AS blocked_by_me,

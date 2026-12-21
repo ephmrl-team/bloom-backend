@@ -1,6 +1,7 @@
 package chatpin
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
@@ -28,6 +29,6 @@ func (r *ChatPinRepo) Upsert(chatID, userID int) (*domain.ChatPinState, error) {
 		return nil, err
 	}
 
-	r.cache.Bump(nil, "pin", "")
+	r.cache.Bump(nil, "pin", "user:"+strconv.Itoa(userID))
 	return &state, nil
 }

@@ -1,6 +1,7 @@
 package keys
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
@@ -21,6 +22,6 @@ func (k *KeysRepo) Delete(user_id int) error {
 		return err
 	}
 
-	k.cache.Bump(nil, "keys", "")
+	k.cache.Bump(nil, "keys", "user:"+strconv.Itoa(user_id))
 	return nil
 }

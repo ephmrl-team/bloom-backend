@@ -25,6 +25,6 @@ func (r *UserRepo) ClearAvatar(id int) (*domain.User, error) {
 		return nil, err
 	}
 
-	r.invalidateUsers()
+	r.bumpUser(nil, &user)
 	return &user, nil
 }

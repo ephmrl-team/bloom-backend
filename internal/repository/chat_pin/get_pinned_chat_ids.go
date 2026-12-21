@@ -24,7 +24,7 @@ func (r *ChatPinRepo) GetPinnedChatIDs(userID int, chatIDs []int) (map[int]bool,
 	}
 	name := "chats:" + strconv.Itoa(userID) + ":" + strings.Join(parts, ",")
 
-	result, err := cache.Remember(nil, r.cache, "pin", "", name, cache.DefaultTTL, func() (*map[int]bool, error) {
+	result, err := cache.Remember(nil, r.cache, "pin", "user:"+strconv.Itoa(userID), name, cache.DefaultTTL, func() (*map[int]bool, error) {
 		query := `
 		SELECT chat_id
 		FROM chat_pin_state
