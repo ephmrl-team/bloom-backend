@@ -207,6 +207,7 @@ func main() {
 	userGroup.Post("/edit", authMiddleware.Handle(), userHandler.EditUser)
 	userGroup.Post("/avatar/presign", authMiddleware.Handle(), userHandler.PresignAvatar)
 	userGroup.Post("/avatar/confirm", authMiddleware.Handle(), userHandler.ConfirmAvatar)
+	userGroup.Post("/avatar/delete", authMiddleware.Handle(), userHandler.DeleteAvatar)
 	userGroup.Get("/search", authMiddleware.Handle(), userHandler.SearchByUsername)
 	userGroup.Get("/blocked", authMiddleware.Handle(), userHandler.GetBlockedUsers)
 	userGroup.Post("/delete", authMiddleware.Handle(), userHandler.DeleteUser)

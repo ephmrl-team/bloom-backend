@@ -125,7 +125,9 @@ func (u *UserApp) ConfirmAvatar(
 	}
 
 	if currentUser.Avatar != nil && *currentUser.Avatar == filename {
-		if req.Thumbhash == nil || thumbhashEqual(currentUser.AvatarThumbhash, thumbhash) {
+		sameThumbhash := currentUser.AvatarThumbhash == nil && thumbhash == nil ||
+			currentUser.AvatarThumbhash != nil && thumbhash != nil && *currentUser.AvatarThumbhash == *thumbhash
+		if req.Thumbhash == nil || sameThumbhash {
 			u.discardUpload(key)
 
 			return currentUser, nil
@@ -163,12 +165,4 @@ func (u *UserApp) ConfirmAvatar(
 func (u *UserApp) discardUpload(key string) {
 	_ = u.storage.Delete(key)
 	u.uploads.Remove(key)
-}
-
-func thumbhashEqual(a, b *string) bool {
-	if a == nil || b == nil {
-		return a == nil && b == nil
-	}
-
-	return *a == *b
 }

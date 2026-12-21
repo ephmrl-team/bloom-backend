@@ -16,6 +16,7 @@ type UserApp interface {
 	DeleteAccount(ctx context.Context, userID int, publicID string) ([]int, []int, error)
 	PresignAvatar(userID int, req *domain.PresignAvatarRequest) (*objectstorage.PresignedUpload, error)
 	ConfirmAvatar(userID int, req *domain.ConfirmAvatarRequest) (*domain.User, error)
+	DeleteAvatar(userID int) (*domain.User, error)
 }
 
 type BlockApp interface {
