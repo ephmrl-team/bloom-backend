@@ -94,7 +94,7 @@ func main() {
 	keysRepo := keysrepo.NewKeysRepo(db, cacheClient)
 	pushDeviceRepo := pushdevicerepo.NewPushDeviceRepo(db, cacheClient)
 	mediaRepo := mediarepo.NewMediaRepo(db)
-	jwtSvc := authservice.NewJWTService(cfg.JWT.Secret)
+	jwtSvc := authservice.NewJWTService(cfg.JWT.Secret, cfg.JWTExpireDuration())
 	tokenSvc := authservice.NewTokenService(jwtSvc)
 
 	sessionApp := sessionapp.NewSessionApp(sessionRepo, userRepo, jwtSvc, tokenSvc)

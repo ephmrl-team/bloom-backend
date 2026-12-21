@@ -5,21 +5,19 @@ import (
 	"encoding/hex"
 	"time"
 
-	"github.com/ephmrl-team/bloom-backend/internal/config"
 	"github.com/golang-jwt/jwt/v5"
 )
 
 type JWTService struct {
 	secret string
+	expire time.Duration
 }
 
-func NewJWTService(secret string) *JWTService {
-	return &JWTService{secret: secret}
+func NewJWTService(secret string, expire time.Duration) *JWTService {
+	return &JWTService{secret: secret, expire: expire}
 }
 
 func (s *JWTService) GenerateToken(userID int) (string, error) {
-	cfg := config.LoadConfig("configs/config.yaml")
-
 	jtiBytes := make([]byte, 16)
 	if _, err := rand.Read(jtiBytes); err != nil {
 		return "", err
@@ -28,7 +26,7 @@ func (s *JWTService) GenerateToken(userID int) (string, error) {
 
 	claims := jwt.MapClaims{
 		"user_id": userID,
-		"exp":     time.Now().Add(cfg.JWTExpireDuration()).Unix(),
+		"exp":     time.Now().Add(s.expire).Unix(),
 		"jti":     jti,
 	}
 
