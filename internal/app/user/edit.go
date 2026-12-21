@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/ephmrl-team/bloom-backend/internal/config"
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
@@ -31,7 +32,8 @@ func (u *UserApp) EditUser(user_id int, editedUser *domain.User) (*domain.User, 
 			return nil, domain.InvalidData("invalid username")
 		}
 
-		if len(editedUser.Username) < 3 || len(editedUser.Username) > 30 {
+		usernameLen := utf8.RuneCountInString(editedUser.Username)
+		if usernameLen < 3 || usernameLen > 30 {
 			return nil, domain.InvalidData("invalid username")
 		}
 
@@ -61,7 +63,7 @@ func (u *UserApp) EditUser(user_id int, editedUser *domain.User) (*domain.User, 
 	}
 
 	if editedUser.DisplayName != nil {
-		dLen := len(*editedUser.DisplayName)
+		dLen := utf8.RuneCountInString(*editedUser.DisplayName)
 		if dLen > 20 {
 			return nil, domain.InvalidData("invalid length of display name")
 		}
@@ -73,7 +75,7 @@ func (u *UserApp) EditUser(user_id int, editedUser *domain.User) (*domain.User, 
 	}
 
 	if editedUser.Description != nil {
-		if len(*editedUser.Description) <= 150 {
+		if utf8.RuneCountInString(*editedUser.Description) <= 150 {
 			user.Description = editedUser.Description
 		} else {
 			return nil, domain.InvalidData("invalid length of description")
