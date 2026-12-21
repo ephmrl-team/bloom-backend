@@ -32,10 +32,7 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 			), 0)
 		FROM chats c
 		WHERE c.type = 'private'
-		  AND EXISTS (
-			SELECT 1 FROM jsonb_array_elements(c.members) m
-			WHERE (m->>'id')::int = $1
-		  )
+		  AND c.members @> jsonb_build_array(jsonb_build_object('id', $1::int))
 	`, userID)
 	if err != nil {
 		metrics.ObserveDB("user_delete_account", time.Since(start), err)

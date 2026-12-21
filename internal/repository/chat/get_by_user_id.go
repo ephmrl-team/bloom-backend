@@ -17,11 +17,7 @@ func (r *ChatRepo) GetByUserID(userID int) ([]*domain.ChatWithLastMessage, error
 			FROM chats
 			WHERE
 				(
-					(type = 'private' AND EXISTS (
-						SELECT 1
-						FROM jsonb_array_elements(members) m
-						WHERE (m->>'id')::int = $1 -- Приводим JSON-строку к числу и сравниваем инт с интом
-					))
+					(type = 'private' AND members @> jsonb_build_array(jsonb_build_object('id', $1::int)))
 					OR
 					(type = 'group' AND EXISTS (
 						SELECT 1

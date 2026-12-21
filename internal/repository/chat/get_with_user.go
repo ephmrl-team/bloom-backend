@@ -16,16 +16,10 @@ func (r *ChatRepo) GetWithUsers(id int, recipient int) (*domain.Chat, error) {
 	query := `
 	SELECT id, members, handshake, created_at
 	FROM chats
-	WHERE EXISTS (
-		SELECT 1
-		FROM jsonb_array_elements(members) m
-		WHERE (m->>'id')::int = $1
-	)
-	AND EXISTS (
-		SELECT 1
-		FROM jsonb_array_elements(members) m
-		WHERE (m->>'id')::int = $2
-	);
+	WHERE type = 'private'
+	AND members @> jsonb_build_array(jsonb_build_object('id', $1::int))
+	AND members @> jsonb_build_array(jsonb_build_object('id', $2::int))
+	LIMIT 1;
 	`
 
 	start := time.Now()
