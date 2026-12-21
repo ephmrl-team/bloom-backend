@@ -1,6 +1,6 @@
 package domain
 
-const MaxMessageCiphertextSize = 64 << 10
+const MaxMessageCiphertextSize = 128 << 10
 
 type Message struct {
 	ID              int     `db:"id" json:"id"`
