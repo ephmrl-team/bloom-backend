@@ -9,16 +9,20 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
+type rateLimitWindow struct {
+	mutex    sync.Mutex
+	requests []time.Time
+}
+
 type AdaptiveRateLimiter struct {
-	requests map[string][]time.Time
-	mutex    sync.RWMutex
+	windows  sync.Map
+	limitsMu sync.RWMutex
 	limits   map[string]int
 	window   time.Duration
 }
 
 func NewAdaptiveRateLimiter(window time.Duration) *AdaptiveRateLimiter {
 	return &AdaptiveRateLimiter{
-		requests: make(map[string][]time.Time),
 		limits: map[string]int{
 			"auth":      5,
 			"report":    5,
@@ -35,24 +39,28 @@ func (arl *AdaptiveRateLimiter) RateLimit() fiber.Handler {
 		path := c.Path()
 
 		requestType := arl.getRequestType(path)
-		limit := arl.limits[requestType]
+		limit := arl.getLimit(requestType)
 
 		key := clientIP + ":" + requestType
 
-		arl.mutex.Lock()
-		defer arl.mutex.Unlock()
+		value, _ := arl.windows.LoadOrStore(key, &rateLimitWindow{})
+		entry := value.(*rateLimitWindow)
+
+		entry.mutex.Lock()
+		defer entry.mutex.Unlock()
 
 		now := time.Now()
 		windowStart := now.Add(-arl.window)
 
-		var validRequests []time.Time
-		for _, reqTime := range arl.requests[key] {
+		validRequests := entry.requests[:0]
+		for _, reqTime := range entry.requests {
 			if reqTime.After(windowStart) {
 				validRequests = append(validRequests, reqTime)
 			}
 		}
 
 		if len(validRequests) >= limit {
+			entry.requests = validRequests
 			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
 				"error":       "rate_limit_exceeded",
 				"message":     "Too many requests, please try again later",
@@ -61,7 +69,7 @@ func (arl *AdaptiveRateLimiter) RateLimit() fiber.Handler {
 		}
 
 		validRequests = append(validRequests, now)
-		arl.requests[key] = validRequests
+		entry.requests = validRequests
 
 		c.Set("X-RateLimit-Limit", fmt.Sprintf("%d", limit))
 		c.Set("X-RateLimit-Remaining", fmt.Sprintf("%d", limit-len(validRequests)))
@@ -84,31 +92,40 @@ func (arl *AdaptiveRateLimiter) getRequestType(path string) string {
 	return "api"
 }
 
+func (arl *AdaptiveRateLimiter) getLimit(requestType string) int {
+	arl.limitsMu.RLock()
+	defer arl.limitsMu.RUnlock()
+	return arl.limits[requestType]
+}
+
 func (arl *AdaptiveRateLimiter) SetLimit(requestType string, limit int) {
-	arl.mutex.Lock()
-	defer arl.mutex.Unlock()
+	arl.limitsMu.Lock()
+	defer arl.limitsMu.Unlock()
 	arl.limits[requestType] = limit
 }
 
 func (arl *AdaptiveRateLimiter) Cleanup() {
-	arl.mutex.Lock()
-	defer arl.mutex.Unlock()
-
 	now := time.Now()
 	windowStart := now.Add(-arl.window)
 
-	for key, requests := range arl.requests {
-		var validRequests []time.Time
-		for _, reqTime := range requests {
+	arl.windows.Range(func(key, value any) bool {
+		entry := value.(*rateLimitWindow)
+
+		entry.mutex.Lock()
+		validRequests := entry.requests[:0]
+		for _, reqTime := range entry.requests {
 			if reqTime.After(windowStart) {
 				validRequests = append(validRequests, reqTime)
 			}
 		}
+		entry.requests = validRequests
+		empty := len(validRequests) == 0
+		entry.mutex.Unlock()
 
-		if len(validRequests) == 0 {
-			delete(arl.requests, key)
-		} else {
-			arl.requests[key] = validRequests
+		if empty {
+			arl.windows.CompareAndDelete(key, entry)
 		}
-	}
+
+		return true
+	})
 }
