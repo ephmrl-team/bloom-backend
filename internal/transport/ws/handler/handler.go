@@ -3,7 +3,6 @@ package handler
 import (
 	"context"
 	"encoding/json"
-	"strconv"
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
@@ -41,13 +40,6 @@ func HandleWS(hub *types.Hub) func(c *websocket.Conn) {
 			hub.LeaveAllRooms(client)
 			client.Close()
 		}()
-
-		chats, err := hub.Chats.GetChatsByUserID(session.UserID)
-		if err == nil && len(chats) > 0 {
-			for _, chat := range chats {
-				events.Join(hub, client, "chat"+strconv.Itoa(chat.ID))
-			}
-		}
 
 		c.SetReadDeadline(time.Now().Add(pongWait))
 		c.SetPongHandler(func(string) error {
