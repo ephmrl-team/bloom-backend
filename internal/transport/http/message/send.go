@@ -88,6 +88,12 @@ func (h *MessageHandler) Send(c *fiber.Ctx) error {
 			"message": appErr.Msg,
 		})
 	}
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "internal_error",
+			"message": "internal error",
+		})
+	}
 
 	if replayed {
 		return c.JSON(message)
@@ -129,6 +135,12 @@ func (h *MessageHandler) Send(c *fiber.Ctx) error {
 			return c.Status(appErr.Status).JSON(fiber.Map{
 				"error":   appErr.Code,
 				"message": appErr.Msg,
+			})
+		}
+		if err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"error":   "internal_error",
+				"message": "internal error",
 			})
 		}
 		for i := range members {

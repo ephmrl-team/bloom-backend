@@ -86,6 +86,12 @@ func (h *ChatHandler) GetChatByID(c *fiber.Ctx) error {
 				"message": appErr.Msg,
 			})
 		}
+		if err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"error":   "internal_error",
+				"message": "internal error",
+			})
+		}
 
 		var handshake *domain.Handshake
 		var encryptedGroupKey *domain.EncryptedGroupKey

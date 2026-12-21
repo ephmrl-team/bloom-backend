@@ -48,6 +48,12 @@ func (h *ChatHandler) GetThreadMessagesBefore(c *fiber.Ctx) error {
 			"message": appErr.Msg,
 		})
 	}
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "internal_error",
+			"message": "internal error",
+		})
+	}
 
 	return c.JSON(thread)
 }
