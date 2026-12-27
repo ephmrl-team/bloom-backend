@@ -43,8 +43,16 @@ func HandleWS(hub *types.Hub) func(c *websocket.Conn) {
 		}()
 
 		c.SetReadLimit(maxMessageSize)
+
+		if _, err := hub.SessionApp.GetSession(clientToken); err != nil {
+			return
+		}
+
 		c.SetReadDeadline(time.Now().Add(pongWait))
 		c.SetPongHandler(func(string) error {
+			if _, err := hub.SessionApp.GetSession(clientToken); err != nil {
+				return err
+			}
 			c.SetReadDeadline(time.Now().Add(pongWait))
 			_ = hub.Presence.Touch(session.UserID)
 			return nil

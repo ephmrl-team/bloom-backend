@@ -139,7 +139,7 @@ func main() {
 
 	hub := types.NewHub(sessionApp, chatApp, presenceApp)
 
-	authHandler := authhandler.NewAuthHandler(authApp)
+	authHandler := authhandler.NewAuthHandler(authApp, hub)
 	exchangeHandler := exchangehandler.NewExchangeHandler(exchangeApp)
 	userHandler := userhandler.NewUserHandler(userApp, blockApp, chatApp, hub)
 	chatHandler := chathandler.NewChatHandler(chatApp, userApp, messageApp, presenceApp, hub)
@@ -150,7 +150,7 @@ func main() {
 		pushHandler = pushhandler.NewPushHandler(pushApp)
 	}
 	messageHandler := messagehandler.NewMessageHandler(chatApp, messageApp, hub, pushNotifier)
-	sessionHandler := sessionhandler.NewSessionHandler(sessionApp, chatRepo)
+	sessionHandler := sessionhandler.NewSessionHandler(sessionApp, chatRepo, hub)
 	keysHandler := keyshandler.NewKeysHandler(keysApp)
 	reportHandler := reporthandler.NewReportHandler(reportApp)
 	mediaHandler := mediahandler.NewMediaHandler(mediaApp)
@@ -200,6 +200,8 @@ func main() {
 	authGroup.Post("/register", authHandler.Register)
 	authGroup.Get("/login/begin/:auth_lookup_id", authHandler.LoginBegin)
 	authGroup.Post("/login/finish", authHandler.LoginFinish)
+	authGroup.Post("/recovery-key/begin", authMiddleware.Handle(), authHandler.RecoveryKeyRotateBegin)
+	authGroup.Post("/recovery-key/rotate", authMiddleware.Handle(), authHandler.RecoveryKeyRotate)
 
 	exchangeGroup.Post("/session", exchangeHandler.StartSession)
 

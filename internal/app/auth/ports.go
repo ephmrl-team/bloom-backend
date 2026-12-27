@@ -1,12 +1,15 @@
 package auth
 
 import (
+	"context"
+
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/slipe-fun/skid-v4/pkg/identity"
 )
 
 type SessionApp interface {
 	CreateSession(user_id int) (string, *domain.Session, error)
+	CreateSessionForAuthLookupID(user_id int, authLookupID string) (string, *domain.Session, error)
 }
 
 type KeysApp interface {
@@ -22,4 +25,10 @@ type UserRepo interface {
 	GetByAuthLookupID(authLookupID string) (*domain.User, error)
 	Create(user *domain.User) (*domain.User, error)
 	Delete(id int) error
+	RotateRecoveryKey(
+		ctx context.Context,
+		userID, currentSessionID int,
+		oldAuthLookupID, newAuthLookupID string,
+		key *domain.EncryptedKeys,
+	) ([]int, error)
 }

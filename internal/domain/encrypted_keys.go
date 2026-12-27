@@ -27,3 +27,11 @@ type KeysRequest struct {
 	IdentityKeys       IdentityKeysRequest         `json:"identity_keys"`
 	EncryptedMasterKey identity.EncryptedMasterKey `json:"encrypted_master_key"`
 }
+
+type RecoveryKeyRotationRequest struct {
+	Challenge          string                      `json:"challenge"`
+	OldAuthLookupID    string                      `json:"old_auth_lookup_id"`
+	NewAuthLookupID    string                      `json:"new_auth_lookup_id"`
+	EncryptedMasterKey identity.EncryptedMasterKey `json:"encrypted_master_key"`
+	Proof              []byte                      `json:"proof"`
+}

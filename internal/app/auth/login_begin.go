@@ -37,7 +37,7 @@ func (a *AuthApp) LoginBegin(authLookupID string) (*domain.KeysRequest, string, 
 		return nil, "", "", domain.Failed("failed to generate challenge")
 	}
 
-	err = a.rdb.Set(ctx, "auth:challenge:"+user.PublicID, challenge, 2*time.Minute).Err()
+	err = a.rdb.Set(ctx, "auth:challenge:"+user.PublicID, challenge+":"+authLookupID, 2*time.Minute).Err()
 	if err != nil {
 		logger.LogError(err.Error(), "auth-app")
 		return nil, "", "", domain.Failed("failed to save challenge")
@@ -72,6 +72,7 @@ func (a *AuthApp) LoginBegin(authLookupID string) (*domain.KeysRequest, string, 
 	}
 
 	return &domain.KeysRequest{
+		AuthLookupID: authLookupID,
 		IdentityKeys: domain.IdentityKeysRequest{
 			EncryptedSecretKeys: identity.EncryptedSecretKeys{
 				Version:    identityVersion,

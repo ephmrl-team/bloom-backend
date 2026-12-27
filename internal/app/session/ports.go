@@ -4,6 +4,7 @@ import "github.com/ephmrl-team/bloom-backend/internal/domain"
 
 type SessionRepo interface {
 	Create(session *domain.Session) (*domain.Session, error)
+	CreateWithAuthLookupID(session *domain.Session, authLookupID string) (*domain.Session, error)
 	GetByID(id int) (*domain.Session, error)
 	GetByToken(token string) (*domain.Session, error)
 	GetByUserID(id int) ([]*domain.Session, error)

@@ -34,6 +34,10 @@ func (h *SessionHandler) DeleteSession(c *fiber.Ctx) error {
 		})
 	}
 
+	if h.wsHub != nil {
+		h.wsHub.DisconnectSession(id)
+	}
+
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
 		"success": true,
 	})

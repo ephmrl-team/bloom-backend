@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/crypto"
@@ -29,13 +30,20 @@ func (a *AuthApp) LoginFinish(user_id, signature string) (string, *domain.User, 
 
 	ctx := context.Background()
 
-	challenge, err := a.rdb.GetDel(ctx, "auth:challenge:"+user_id).Result()
+	storedChallenge, err := a.rdb.GetDel(ctx, "auth:challenge:"+user_id).Result()
 	if err != nil {
 		if errors.Is(err, redis.Nil) {
 			return "", nil, nil, domain.Expired("login challenge expired or already used")
 		}
 		return "", nil, nil, domain.Failed("database error")
 	}
+
+	challengeParts := strings.SplitN(storedChallenge, ":", 2)
+	if len(challengeParts) != 2 || challengeParts[0] == "" || challengeParts[1] == "" {
+		return "", nil, nil, domain.Expired("login challenge expired or already used")
+	}
+	challenge := challengeParts[0]
+	authLookupID := challengeParts[1]
 
 	signatureBytes, err := crypto.DecodeBase64(signature)
 	if err != nil || len(signatureBytes) != crypto.SignatureSize {
@@ -56,8 +64,12 @@ func (a *AuthApp) LoginFinish(user_id, signature string) (string, *domain.User, 
 		return "", nil, nil, domain.InvalidData("invalid signature")
 	}
 
-	token, session, err := a.sessionApp.CreateSession(user.ID)
+	token, session, err := a.sessionApp.CreateSessionForAuthLookupID(user.ID, authLookupID)
 	if err != nil {
+		if _, ok := err.(*domain.AppError); ok {
+			return "", nil, nil, err
+		}
+		logger.LogError(err.Error(), "auth-app")
 		return "", nil, nil, domain.Failed("failed to create session")
 	}
 
