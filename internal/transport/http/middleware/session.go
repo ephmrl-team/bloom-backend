@@ -2,19 +2,16 @@ package middleware
 
 import (
 	"github.com/ephmrl-team/bloom-backend/internal/app/session"
-	"github.com/ephmrl-team/bloom-backend/internal/app/user"
 	"github.com/gofiber/fiber/v2"
 )
 
 type AuthMiddleware struct {
 	sessionApp *session.SessionApp
-	userApp    *user.UserApp
 }
 
-func NewAuthMiddleware(sessionApp *session.SessionApp, userApp *user.UserApp) *AuthMiddleware {
+func NewAuthMiddleware(sessionApp *session.SessionApp) *AuthMiddleware {
 	return &AuthMiddleware{
 		sessionApp: sessionApp,
-		userApp:    userApp,
 	}
 }
 
@@ -29,12 +26,7 @@ func (m *AuthMiddleware) Handle() fiber.Handler {
 			token = token[7:]
 		}
 
-		session, err := m.sessionApp.GetSession(token)
-		if err != nil {
-			return fiber.ErrUnauthorized
-		}
-
-		user, err := m.userApp.GetUserByID(session.UserID)
+		session, user, err := m.sessionApp.Authenticate(token)
 		if err != nil {
 			return fiber.ErrUnauthorized
 		}

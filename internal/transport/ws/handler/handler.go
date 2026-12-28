@@ -88,13 +88,9 @@ func handleChatOpen(hub *types.Hub, session *domain.Session, client *types.Clien
 		return
 	}
 
-	chat, err := hub.Chats.GetChatByID(context.Background(), session.UserID, chatID)
+	peerID, err := hub.Chats.GetChatPeer(context.Background(), session.UserID, chatID)
 	if err != nil {
 		events.SendError(client, "chat not found")
-		return
-	}
-
-	if chat.Type != "private" {
 		return
 	}
 
@@ -103,7 +99,7 @@ func handleChatOpen(hub *types.Hub, session *domain.Session, client *types.Clien
 		notifyChatPresenceByID(hub, session.UserID, session.PublicID, closedChatID, false)
 	}
 	if opened {
-		notifyChatPresence(hub, chat, session.UserID, session.PublicID, true)
+		notifyChatPresence(hub, session.UserID, session.PublicID, chatID, peerID, true)
 	}
 }
 

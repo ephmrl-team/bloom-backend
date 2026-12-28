@@ -34,13 +34,6 @@ func (h *ChatHandler) GetChatPresence(c *fiber.Ctx) error {
 		})
 	}
 
-	if chat.Type != "private" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error":   "invalid_request",
-			"message": "presence is not supported for group chats",
-		})
-	}
-
 	other := h.chatApp.GetOtherMember(chat, session.UserID)
 	if other == nil {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{

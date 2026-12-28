@@ -13,10 +13,6 @@ func (m *MessageApp) GetChatReadInfo(ctx context.Context, userID, chatID int) (*
 		return nil, err
 	}
 
-	if chat.Type != "private" {
-		return nil, domain.InvalidRequest("read receipts are not supported for group chats")
-	}
-
 	info, err := m.messages.GetChatReadInfo(chat.ID, userID)
 	if err != nil {
 		logger.LogError(err.Error(), "message-app")

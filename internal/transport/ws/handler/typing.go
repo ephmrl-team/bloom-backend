@@ -13,23 +13,14 @@ func handleTyping(hub *types.Hub, session *domain.Session, chatID int, isTyping 
 		return
 	}
 
-	chat, err := hub.Chats.GetChatByID(context.Background(), session.UserID, chatID)
+	peerID, err := hub.Chats.GetChatPeer(context.Background(), session.UserID, chatID)
 	if err != nil {
 		return
 	}
 
-	if chat.Type != "private" {
+	if blocked, err := hub.Chats.IsBlockedBetween(session.UserID, peerID); err != nil || blocked {
 		return
 	}
 
-	other := hub.Chats.GetOtherMember(chat, session.UserID)
-	if other == nil {
-		return
-	}
-
-	if blocked, err := hub.Chats.IsBlockedBetween(session.UserID, other.ID); err != nil || blocked {
-		return
-	}
-
-	events.SendTyping(hub, other.ID, chat.ID, session.PublicID, isTyping)
+	events.SendTyping(hub, peerID, chatID, session.PublicID, isTyping)
 }

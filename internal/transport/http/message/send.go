@@ -123,34 +123,9 @@ func (h *MessageHandler) Send(c *fiber.Ctx) error {
 
 	recipientIDs := make([]int, 0)
 
-	switch chat.Type {
-	case "private":
-		if other := h.chatApp.GetOtherMember(chat, sessionUser.ID); other != nil {
-			recipientIDs = append(recipientIDs, other.ID)
-			h.wsHub.SendToUser(other.ID, b)
-		}
-	case "group":
-		members, err := h.chatApp.GetGroupMembers(c.Context(), chat.ID)
-		if appErr, ok := err.(*domain.AppError); ok {
-			return c.Status(appErr.Status).JSON(fiber.Map{
-				"error":   appErr.Code,
-				"message": appErr.Msg,
-			})
-		}
-		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"error":   "internal_error",
-				"message": "internal error",
-			})
-		}
-		for i := range members {
-			member := members[i]
-			if member.MemberID == sessionUser.ID {
-				continue
-			}
-			recipientIDs = append(recipientIDs, member.MemberID)
-			h.wsHub.SendToUser(member.MemberID, b)
-		}
+	if other := h.chatApp.GetOtherMember(chat, sessionUser.ID); other != nil {
+		recipientIDs = append(recipientIDs, other.ID)
+		h.wsHub.SendToUser(other.ID, b)
 	}
 
 	h.wsHub.SendToUser(sessionUser.ID, b)

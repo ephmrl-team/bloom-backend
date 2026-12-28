@@ -45,8 +45,7 @@ func (r *ChatRepo) DeleteForUser(chatID, userID int) (*domain.ChatDeletion, erro
 	}
 
 	if _, err := tx.Exec(`
-		UPDATE chat_read_state
-		SET last_read_message_id = NULL
+		DELETE FROM chat_read_state
 		WHERE chat_id = $1 AND user_id = $2
 	`, chatID, userID); err != nil {
 		metrics.ObserveDB("chat_delete_for_user", time.Since(start), err)

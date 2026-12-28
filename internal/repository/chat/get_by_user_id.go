@@ -16,15 +16,8 @@ func (r *ChatRepo) GetByUserID(userID int) ([]*domain.ChatWithLastMessage, error
 			SELECT id, members, handshake, title, type, created_at
 			FROM chats
 			WHERE
-				(
-					(type = 'private' AND members @> jsonb_build_array(jsonb_build_object('id', $1::int)))
-					OR
-					(type = 'group' AND EXISTS (
-						SELECT 1
-						FROM group_members gm
-						WHERE gm.chat_id = chats.id AND gm.member_id = $1 -- Сравниваем инт с интом
-					))
-				)
+				type = 'private'
+				AND members @> jsonb_build_array(jsonb_build_object('id', $1::int))
 			AND (
 				NOT EXISTS (
 					SELECT 1 FROM chat_deletions cd
@@ -136,23 +129,26 @@ func (r *ChatRepo) GetByUserID(userID int) ([]*domain.ChatWithLastMessage, error
 
 	msgStart := time.Now()
 	msgRows, err := r.db.Query(`
-		SELECT DISTINCT ON (chat_id)
-			id, version, ciphertext, nonce, salt, chat_id, reply_to, thread_root_id
-		FROM messages
-		WHERE chat_id = ANY($1)
-			AND NOT EXISTS (
-				SELECT 1 FROM message_deletions d
-				WHERE d.message_id = messages.id AND (d.user_id = 0 OR d.user_id = $2)
-			)
-			AND NOT EXISTS (
-				SELECT 1 FROM chat_deletions cd
-				WHERE cd.chat_id = messages.chat_id
-					AND cd.user_id = $2
-					AND messages.id <= cd.last_message_id
-			)
-		ORDER BY chat_id, id DESC
+		SELECT m.id, m.version, m.ciphertext, m.nonce, m.salt, m.chat_id, m.reply_to, m.thread_root_id
+		FROM unnest($1::int[]) AS c(id)
+		JOIN LATERAL (
+			SELECT m.id, m.version, m.ciphertext, m.nonce, m.salt, m.chat_id, m.reply_to, m.thread_root_id
+			FROM messages m
+			WHERE m.chat_id = c.id
+				AND NOT EXISTS (
+					SELECT 1 FROM message_deletions d
+					WHERE d.message_id = m.id AND (d.user_id = 0 OR d.user_id = $2)
+				)
+				AND NOT EXISTS (
+					SELECT 1 FROM chat_deletions cd
+					WHERE cd.chat_id = m.chat_id
+						AND cd.user_id = $2
+						AND m.id <= cd.last_message_id
+				)
+			ORDER BY m.id DESC
+			LIMIT 1
+		) m ON TRUE
 	`, pq.Array(chatIDs), userID)
-
 	metrics.ObserveDB("chats_get_last_messages", time.Since(msgStart), err)
 
 	if err != nil {

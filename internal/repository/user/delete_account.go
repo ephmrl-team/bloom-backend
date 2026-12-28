@@ -87,66 +87,9 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 	}
 	readStateRows.Close()
 
-	memberChatIDs := []int{}
-	if err := tx.SelectContext(ctx, &memberChatIDs, `SELECT DISTINCT chat_id FROM group_members WHERE member_id = $1`, userID); err != nil {
-		metrics.ObserveDB("user_delete_account", time.Since(start), err)
-		return nil, nil, err
-	}
-
-	creatorRows, err := tx.QueryContext(ctx, `
-		SELECT chat_id FROM group_members
-		WHERE member_id = $1 AND role = 'creator'
-	`, userID)
-	if err != nil {
-		metrics.ObserveDB("user_delete_account", time.Since(start), err)
-		return nil, nil, err
-	}
-	creatorChatIDs := []int{}
-	for creatorRows.Next() {
-		var chatID int
-		if err := creatorRows.Scan(&chatID); err != nil {
-			creatorRows.Close()
-			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
-		}
-		creatorChatIDs = append(creatorChatIDs, chatID)
-	}
-	if err := creatorRows.Err(); err != nil {
-		creatorRows.Close()
-		metrics.ObserveDB("user_delete_account", time.Since(start), err)
-		return nil, nil, err
-	}
-	creatorRows.Close()
-
-	deletedGroupChatIDs := []int{}
-	if len(creatorChatIDs) > 0 {
-		if err := tx.SelectContext(ctx, &deletedGroupChatIDs, `
-			SELECT c.id
-			FROM chats c
-			WHERE c.id = ANY($1)
-			  AND NOT EXISTS (
-				SELECT 1 FROM group_members gm
-				WHERE gm.chat_id = c.id AND gm.member_id <> $2
-			  )
-		`, pq.Array(creatorChatIDs), userID); err != nil {
-			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
-		}
-	}
-
-	allDeletedChatIDs := make([]int, 0, len(deletedChatIDs)+len(deletedGroupChatIDs))
-	seenDeletedChat := make(map[int]bool, cap(allDeletedChatIDs))
-	for _, chatID := range append(append([]int{}, deletedChatIDs...), deletedGroupChatIDs...) {
-		if seenDeletedChat[chatID] {
-			continue
-		}
-		seenDeletedChat[chatID] = true
-		allDeletedChatIDs = append(allDeletedChatIDs, chatID)
-	}
-
 	messageIDs := []int{}
-	if len(allDeletedChatIDs) > 0 {
-		if err := tx.SelectContext(ctx, &messageIDs, `SELECT id FROM messages WHERE chat_id = ANY($1)`, pq.Array(allDeletedChatIDs)); err != nil {
+	if len(deletedChatIDs) > 0 {
+		if err := tx.SelectContext(ctx, &messageIDs, `SELECT id FROM messages WHERE chat_id = ANY($1)`, pq.Array(deletedChatIDs)); err != nil {
 			metrics.ObserveDB("user_delete_account", time.Since(start), err)
 			return nil, nil, err
 		}
@@ -218,72 +161,6 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 		}
 	}
 
-	if _, err := tx.ExecContext(ctx, `DELETE FROM group_encrypted_keys WHERE member_id = $1`, userID); err != nil {
-		metrics.ObserveDB("user_delete_account", time.Since(start), err)
-		return nil, nil, err
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM group_members WHERE member_id = $1`, userID); err != nil {
-		metrics.ObserveDB("user_delete_account", time.Since(start), err)
-		return nil, nil, err
-	}
-
-	if len(creatorChatIDs) > 0 {
-		chatIDs := pq.Array(creatorChatIDs)
-
-		if _, err := tx.ExecContext(ctx, `
-			DELETE FROM messages
-			WHERE chat_id = ANY($1)
-			  AND NOT EXISTS (
-				SELECT 1 FROM group_members gm WHERE gm.chat_id = messages.chat_id
-			  )
-		`, chatIDs); err != nil {
-			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
-		}
-
-		if _, err := tx.ExecContext(ctx, `
-			DELETE FROM group_encrypted_keys
-			WHERE chat_id = ANY($1)
-			  AND NOT EXISTS (
-				SELECT 1 FROM group_members gm WHERE gm.chat_id = group_encrypted_keys.chat_id
-			  )
-		`, chatIDs); err != nil {
-			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
-		}
-
-		if _, err := tx.ExecContext(ctx, `
-			DELETE FROM chats c
-			WHERE c.id = ANY($1)
-			  AND NOT EXISTS (
-				SELECT 1 FROM group_members gm WHERE gm.chat_id = c.id
-			  )
-		`, chatIDs); err != nil {
-			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
-		}
-
-		if _, err := tx.ExecContext(ctx, `
-			UPDATE group_members gm
-			SET role = 'creator'
-			FROM (
-				SELECT DISTINCT ON (chat_id) chat_id, member_id
-				FROM group_members
-				WHERE chat_id = ANY($1)
-				ORDER BY chat_id, joined_at ASC
-			) picked
-			WHERE gm.chat_id = picked.chat_id
-			  AND gm.member_id = picked.member_id
-			  AND NOT EXISTS (
-				SELECT 1 FROM group_members c
-				WHERE c.chat_id = picked.chat_id AND c.role = 'creator'
-			  )
-		`, chatIDs); err != nil {
-			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
-		}
-	}
-
 	sessionRows, err := tx.QueryContext(ctx, `SELECT id, token FROM sessions WHERE user_id = $1`, userID)
 	if err != nil {
 		metrics.ObserveDB("user_delete_account", time.Since(start), err)
@@ -347,24 +224,8 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 		r.cache.Bump(ctx, "session", "id:"+strconv.Itoa(sessionID))
 	}
 
-	groupScopes := make([]string, 0, len(memberChatIDs)+len(creatorChatIDs))
-	seenGroup := make(map[int]bool)
-	for _, chatID := range append(append([]int{}, memberChatIDs...), creatorChatIDs...) {
-		if seenGroup[chatID] {
-			continue
-		}
-		seenGroup[chatID] = true
-		groupScopes = append(groupScopes, "chat:"+strconv.Itoa(chatID))
-	}
-	r.cache.BumpMany(ctx, "group", groupScopes)
-
-	chatScopes := make([]string, 0, len(deletedChatIDs)+len(creatorChatIDs))
-	seenChat := make(map[int]bool)
-	for _, chatID := range append(append([]int{}, deletedChatIDs...), creatorChatIDs...) {
-		if seenChat[chatID] {
-			continue
-		}
-		seenChat[chatID] = true
+	chatScopes := make([]string, 0, len(deletedChatIDs))
+	for _, chatID := range deletedChatIDs {
 		chatScopes = append(chatScopes, "id:"+strconv.Itoa(chatID))
 	}
 	r.cache.BumpMany(ctx, "chat", chatScopes)
@@ -419,7 +280,7 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 	}
 	r.cache.BumpMany(ctx, "block", blockScopes)
 
-	chatDataScopes := make([]string, 0, len(deletedChatIDs)+len(creatorChatIDs)+len(userReadStateChatIDs))
+	chatDataScopes := make([]string, 0, len(deletedChatIDs)+len(userReadStateChatIDs))
 	seenChatData := make(map[int]bool, cap(chatDataScopes))
 	addChatDataScope := func(ids []int) {
 		for _, chatID := range ids {
@@ -431,7 +292,6 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 		}
 	}
 	addChatDataScope(deletedChatIDs)
-	addChatDataScope(creatorChatIDs)
 	addChatDataScope(userReadStateChatIDs)
 	r.cache.BumpMany(ctx, "chatdata", chatDataScopes)
 

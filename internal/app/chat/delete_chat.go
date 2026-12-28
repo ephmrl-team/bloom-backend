@@ -25,30 +25,8 @@ func (c *ChatApp) DeleteChat(ctx context.Context, user_id, chatID int, forEveryo
 	}
 
 	recipientIDs := make([]int, 0)
-
-	switch chat.Type {
-	case "private":
-		if other := c.GetOtherMember(chat, user_id); other != nil {
-			recipientIDs = append(recipientIDs, other.ID)
-		}
-	case "group":
-		member, err := c.GetGroupMember(ctx, user_id, chat.ID)
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		if member.Role != "creator" {
-			return nil, nil, nil, domain.Forbidden("only creator can delete chat for everyone")
-		}
-
-		members, err := c.GetGroupMembers(ctx, chat.ID)
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		for i := range members {
-			if members[i].MemberID != user_id {
-				recipientIDs = append(recipientIDs, members[i].MemberID)
-			}
-		}
+	if other := c.GetOtherMember(chat, user_id); other != nil {
+		recipientIDs = append(recipientIDs, other.ID)
 	}
 
 	if err := c.chats.Delete(chat.ID); err != nil {

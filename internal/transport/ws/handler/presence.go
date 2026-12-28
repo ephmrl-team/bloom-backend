@@ -4,18 +4,12 @@ import (
 	"context"
 	"time"
 
-	"github.com/ephmrl-team/bloom-backend/internal/domain"
 	"github.com/ephmrl-team/bloom-backend/internal/transport/ws/events"
 	"github.com/ephmrl-team/bloom-backend/internal/transport/ws/types"
 )
 
-func notifyChatPresence(hub *types.Hub, chat *domain.Chat, userID int, publicID string, online bool) {
-	other := hub.Chats.GetOtherMember(chat, userID)
-	if other == nil {
-		return
-	}
-
-	if blocked, err := hub.Chats.IsBlockedBetween(userID, other.ID); err != nil || blocked {
+func notifyChatPresence(hub *types.Hub, userID int, publicID string, chatID int, peerID int, online bool) {
+	if blocked, err := hub.Chats.IsBlockedBetween(userID, peerID); err != nil || blocked {
 		return
 	}
 
@@ -31,14 +25,14 @@ func notifyChatPresence(hub *types.Hub, chat *domain.Chat, userID int, publicID 
 		}
 	}
 
-	events.SendPresence(hub, other.ID, chat.ID, publicID, online, lastSeenAt)
+	events.SendPresence(hub, peerID, chatID, publicID, online, lastSeenAt)
 }
 
 func notifyChatPresenceByID(hub *types.Hub, userID int, publicID string, chatID int, online bool) {
-	chat, err := hub.Chats.GetChatByID(context.Background(), userID, chatID)
+	peerID, err := hub.Chats.GetChatPeer(context.Background(), userID, chatID)
 	if err != nil {
 		return
 	}
 
-	notifyChatPresence(hub, chat, userID, publicID, online)
+	notifyChatPresence(hub, userID, publicID, chatID, peerID, online)
 }

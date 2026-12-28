@@ -6,6 +6,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/goccy/go-json"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/websocket/v2"
 
@@ -33,7 +34,6 @@ import (
 	chatrepo "github.com/ephmrl-team/bloom-backend/internal/repository/chat"
 	chatmuterepo "github.com/ephmrl-team/bloom-backend/internal/repository/chat_mute"
 	chatpinrepo "github.com/ephmrl-team/bloom-backend/internal/repository/chat_pin"
-	groupmemberrepo "github.com/ephmrl-team/bloom-backend/internal/repository/group_member"
 	keysrepo "github.com/ephmrl-team/bloom-backend/internal/repository/keys"
 	mediarepo "github.com/ephmrl-team/bloom-backend/internal/repository/media"
 	messagerepo "github.com/ephmrl-team/bloom-backend/internal/repository/message"
@@ -56,6 +56,7 @@ import (
 	"github.com/ephmrl-team/bloom-backend/internal/transport/ws/handler"
 	"github.com/ephmrl-team/bloom-backend/internal/transport/ws/types"
 	"github.com/gofiber/fiber/v2/middleware/adaptor"
+	"github.com/gofiber/fiber/v2/middleware/compress"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -89,7 +90,6 @@ func main() {
 	chatMuteRepo := chatmuterepo.NewChatMuteRepo(db, cacheClient)
 	chatPinRepo := chatpinrepo.NewChatPinRepo(db, cacheClient)
 	messageRepo := messagerepo.NewMessageRepo(db, cacheClient)
-	groupMemberRepo := groupmemberrepo.NewGroupMemberRepo(db, cacheClient)
 	sessionRepo := sessionrepo.NewSessionRepo(db, userRepo, cacheClient)
 	keysRepo := keysrepo.NewKeysRepo(db, cacheClient)
 	pushDeviceRepo := pushdevicerepo.NewPushDeviceRepo(db, cacheClient)
@@ -104,8 +104,8 @@ func main() {
 	presenceApp := presenceapp.NewPresenceApp(rdb)
 	blockApp := blockapp.NewBlockApp(userRepo, userBlockRepo)
 	userApp := userapp.NewUserApp(userRepo, presenceApp, rdb, storage, cfg.AvatarSettings())
-	chatApp := chatapp.NewChatApp(chatRepo, groupMemberRepo, messageRepo, chatMuteRepo, chatPinRepo, userBlockRepo)
-	messageApp := messageapp.NewMessageApp(messageRepo, groupMemberRepo, chatApp, userBlockRepo)
+	chatApp := chatapp.NewChatApp(chatRepo, messageRepo, chatMuteRepo, chatPinRepo, userBlockRepo)
+	messageApp := messageapp.NewMessageApp(messageRepo, chatApp, userBlockRepo)
 	reportApp := reportapp.NewReportApp(reportRepo, userRepo)
 	mediaApp := mediaapp.NewMediaApp(mediaRepo, filesStorage, cfg.MediaSettings())
 
@@ -159,12 +159,20 @@ func main() {
 		ProxyHeader:             fiber.HeaderXForwardedFor,
 		EnableTrustedProxyCheck: true,
 		TrustedProxies:          []string{"127.0.0.1", "::1", "172.16.0.0/12"},
+		JSONEncoder:             json.Marshal,
+		JSONDecoder:             json.Unmarshal,
 	})
 
 	fiberApp.Use(recover.New(recover.Config{
 		EnableStackTrace: true,
 	}))
 	fiberApp.Use(cors.New())
+	fiberApp.Use(compress.New(compress.Config{
+		Level: compress.LevelBestSpeed,
+		Next: func(c *fiber.Ctx) bool {
+			return c.Get("Upgrade") != ""
+		},
+	}))
 
 	if cfg.RateLimit.Enabled {
 		rateLimiter := middleware.NewAdaptiveRateLimiter(cfg.RateLimitWindow())
@@ -186,7 +194,7 @@ func main() {
 
 	fiberApp.Use(middleware.MetricsMiddleware())
 
-	authMiddleware := middleware.NewAuthMiddleware(sessionApp, userApp)
+	authMiddleware := middleware.NewAuthMiddleware(sessionApp)
 
 	authGroup := fiberApp.Group("/auth")
 	exchangeGroup := fiberApp.Group("/exchange")
@@ -229,7 +237,6 @@ func main() {
 	chatGroup.Get("/:c_id/deleted", authMiddleware.Handle(), chatHandler.GetMessageDeletions)
 	chatGroup.Get("/:c_id/messages/:m_id/thread/before/:before_id", authMiddleware.Handle(), chatHandler.GetThreadMessagesBefore)
 	chatGroup.Get("/:c_id/messages/:m_id/thread/after/:after_id", authMiddleware.Handle(), chatHandler.GetThreadMessagesAfter)
-	chatGroup.Post("/:c_id/members", authMiddleware.Handle(), chatHandler.InviteUsersToGroup)
 	chatGroup.Post("/:id/mute", authMiddleware.Handle(), chatHandler.MuteChat)
 	chatGroup.Post("/:id/unmute", authMiddleware.Handle(), chatHandler.UnmuteChat)
 	chatGroup.Post("/:id/pin", authMiddleware.Handle(), chatHandler.PinChat)

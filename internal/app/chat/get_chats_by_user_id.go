@@ -88,23 +88,34 @@ func (c *ChatApp) GetChatsByUserID(user_id int) ([]*domain.ChatWithLastMessage, 
 		}
 	}
 
-	readChatIDs := make([]int, 0, len(privateChats)*2)
-	readUserIDs := make([]int, 0, len(privateChats)*2)
+	selfChatIDs := make([]int, 0, len(privateChats))
+	selfUserIDs := make([]int, 0, len(privateChats))
+	peerChatIDs := make([]int, 0, len(privateChats))
+	peerUserIDs := make([]int, 0, len(privateChats))
 	for _, item := range privateChats {
-		readChatIDs = append(readChatIDs, item.chat.ID)
-		readUserIDs = append(readUserIDs, user_id)
+		selfChatIDs = append(selfChatIDs, item.chat.ID)
+		selfUserIDs = append(selfUserIDs, user_id)
 		if item.peerID != 0 {
-			readChatIDs = append(readChatIDs, item.chat.ID)
-			readUserIDs = append(readUserIDs, item.peerID)
+			peerChatIDs = append(peerChatIDs, item.chat.ID)
+			peerUserIDs = append(peerUserIDs, item.peerID)
 		}
 	}
 
 	readInfos := map[[2]int]*domain.ChatReadInfo{}
-	if len(readChatIDs) > 0 {
-		readInfos, err = c.messages.GetChatReadInfos(readChatIDs, readUserIDs)
+	if len(selfChatIDs) > 0 {
+		readInfos, err = c.messages.GetChatReadInfos(selfChatIDs, selfUserIDs)
 		if err != nil {
 			logger.LogError(err.Error(), "chat-app")
 			readInfos = map[[2]int]*domain.ChatReadInfo{}
+		}
+	}
+
+	peerReadInfos := map[[2]int]*domain.ChatReadInfo{}
+	if len(peerChatIDs) > 0 {
+		peerReadInfos, err = c.messages.GetChatReadStates(peerChatIDs, peerUserIDs)
+		if err != nil {
+			logger.LogError(err.Error(), "chat-app")
+			peerReadInfos = map[[2]int]*domain.ChatReadInfo{}
 		}
 	}
 
@@ -120,7 +131,7 @@ func (c *ChatApp) GetChatsByUserID(user_id int) ([]*domain.ChatWithLastMessage, 
 		}
 
 		if item.peerID != 0 {
-			if peerReadInfo, ok := readInfos[[2]int{item.chat.ID, item.peerID}]; ok && peerReadInfo != nil {
+			if peerReadInfo, ok := peerReadInfos[[2]int{item.chat.ID, item.peerID}]; ok && peerReadInfo != nil {
 				item.chat.PeerLastReadMessageID = peerReadInfo.LastReadMessageID
 				item.chat.PeerLastReadAt = peerReadInfo.LastReadAt
 			}

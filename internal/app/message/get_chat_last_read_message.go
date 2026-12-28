@@ -19,10 +19,6 @@ func (m *MessageApp) GetChatLastReadMessage(ctx context.Context, user_id, chatID
 		return nil, domain.Failed("failed to get chat")
 	}
 
-	if chat.Type != "private" {
-		return nil, domain.InvalidRequest("read receipts are not supported for group chats")
-	}
-
 	message, err := m.messages.GetChatLastReadMessage(chat.ID, user_id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

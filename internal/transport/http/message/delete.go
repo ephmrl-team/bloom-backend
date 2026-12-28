@@ -78,26 +78,12 @@ func (h *MessageHandler) DeleteMessage(c *fiber.Ctx) error {
 	}
 
 	if created {
-		switch {
-		case deletion.ForEveryone && chat.Type == "private":
+		if deletion.ForEveryone {
 			if other := h.chatApp.GetOtherMember(chat, session.UserID); other != nil {
 				events.SendMessageDeleted(h.wsHub, other.ID, deletion)
 			}
-			events.SendMessageDeleted(h.wsHub, session.UserID, deletion)
-		case deletion.ForEveryone && chat.Type == "group":
-			members, err := h.chatApp.GetGroupMembers(c.Context(), chat.ID)
-			if err == nil {
-				for i := range members {
-					if members[i].MemberID == session.UserID {
-						continue
-					}
-					events.SendMessageDeleted(h.wsHub, members[i].MemberID, deletion)
-				}
-			}
-			events.SendMessageDeleted(h.wsHub, session.UserID, deletion)
-		default:
-			events.SendMessageDeleted(h.wsHub, session.UserID, deletion)
 		}
+		events.SendMessageDeleted(h.wsHub, session.UserID, deletion)
 	}
 
 	return c.JSON(outMsg)

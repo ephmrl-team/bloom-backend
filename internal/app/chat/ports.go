@@ -1,8 +1,6 @@
 package chat
 
 import (
-	"context"
-
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 )
 
@@ -14,18 +12,13 @@ type ChatRepo interface {
 	GetByUserID(userID int) ([]*domain.ChatWithLastMessage, error)
 	Delete(id int) error
 	DeleteForUser(chatID, userID int) (*domain.ChatDeletion, error)
-}
-
-type GroupMemberRepo interface {
-	CreateMany(ctx context.Context, chatID int, invitedByID int, members []domain.GroupMember) error
-	GetByGroupID(ctx context.Context, chatID int) ([]domain.GroupMember, error)
-	GetByMemberAndChatID(ctx context.Context, memberID int, chatID int) (*domain.GroupMember, error)
-	GetByMemberID(ctx context.Context, memberID int) ([]domain.GroupMember, error)
+	GetMembership(id int) ([]domain.Member, error)
 }
 
 type MessageRepo interface {
 	GetChatReadInfo(chatID, userID int) (*domain.ChatReadInfo, error)
 	GetChatReadInfos(chatIDs, userIDs []int) (map[[2]int]*domain.ChatReadInfo, error)
+	GetChatReadStates(chatIDs, userIDs []int) (map[[2]int]*domain.ChatReadInfo, error)
 	GetByID(id, userID int) (*domain.Message, error)
 	GetByIDs(ids []int, userID int) (map[int]*domain.Message, error)
 }

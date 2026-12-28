@@ -7,6 +7,27 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
+type chatReadStateResponse struct {
+	LastReadMessageID *int       `json:"last_read_message_id"`
+	LastReadAt        *time.Time `json:"last_read_at"`
+}
+
+type chatDetailsResponse struct {
+	ID              int                    `json:"id"`
+	Type            string                 `json:"type"`
+	Members         []domain.User          `json:"members"`
+	Handshake       *domain.Handshake      `json:"handshake"`
+	ReadState       chatReadStateResponse  `json:"read_state"`
+	PeerReadState   *chatReadStateResponse `json:"peer_read_state"`
+	Online          bool                   `json:"online"`
+	LastSeenAt      *time.Time             `json:"last_seen_at"`
+	IsMuted         bool                   `json:"is_muted"`
+	IsPinned        bool                   `json:"is_pinned"`
+	IsBlockedByMe   bool                   `json:"is_blocked_by_me"`
+	IsBlockedByPeer bool                   `json:"is_blocked_by_peer"`
+	CreatedAt       time.Time              `json:"created_at"`
+}
+
 func (h *ChatHandler) GetChatByID(c *fiber.Ctx) error {
 	sessionVal := c.Locals("session")
 	session, ok := sessionVal.(*domain.Session)
@@ -22,7 +43,7 @@ func (h *ChatHandler) GetChatByID(c *fiber.Ctx) error {
 		})
 	}
 
-	chat, err := h.chatApp.GetChatByID(c.Context(), session.UserID, id)
+	state, err := h.chatApp.GetChatState(c.Context(), session.UserID, id)
 	if appErr, ok := err.(*domain.AppError); ok {
 		return c.Status(appErr.Status).JSON(fiber.Map{
 			"error":   appErr.Code,
@@ -36,130 +57,19 @@ func (h *ChatHandler) GetChatByID(c *fiber.Ctx) error {
 		})
 	}
 
-	muteInfo, err := h.chatApp.GetChatMuteInfo(c.Context(), session.UserID, chat.ID)
-	if appErr, ok := err.(*domain.AppError); ok {
-		return c.Status(appErr.Status).JSON(fiber.Map{
-			"error":   appErr.Code,
-			"message": appErr.Msg,
-		})
-	}
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error":   "internal_error",
-			"message": "internal error",
-		})
-	}
-
-	pinInfo, err := h.chatApp.GetChatPinInfo(c.Context(), session.UserID, chat.ID)
-	if appErr, ok := err.(*domain.AppError); ok {
-		return c.Status(appErr.Status).JSON(fiber.Map{
-			"error":   appErr.Code,
-			"message": appErr.Msg,
-		})
-	}
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error":   "internal_error",
-			"message": "internal error",
-		})
-	}
-
-	if chat.Type == "group" {
-		member, err := h.chatApp.GetGroupMember(c.Context(), session.UserID, chat.ID)
-		if appErr, ok := err.(*domain.AppError); ok {
-			return c.Status(appErr.Status).JSON(fiber.Map{
-				"error":   appErr.Code,
-				"message": appErr.Msg,
-			})
-		}
-		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"error":   "internal_error",
-				"message": "internal error",
-			})
-		}
-
-		invitedBy, err := h.userApp.GetUserByID(member.InvitedByID)
-		if appErr, ok := err.(*domain.AppError); ok {
-			return c.Status(appErr.Status).JSON(fiber.Map{
-				"error":   appErr.Code,
-				"message": appErr.Msg,
-			})
-		}
-		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"error":   "internal_error",
-				"message": "internal error",
-			})
-		}
-
-		var handshake *domain.Handshake
-		var encryptedGroupKey *domain.EncryptedGroupKey
-
-		encryptedGroupKey = &member.EncryptedGroupKey
-		handshake = &member.Handshake
-
-		if member.Role == "creator" {
-			handshake = nil
-			encryptedGroupKey = nil
-			invitedBy = nil
-		}
-
-		return c.JSON(fiber.Map{
-			"id":                  chat.ID,
-			"type":                chat.Type,
-			"title":               chat.Title,
-			"role":                member.Role,
-			"invited_by":          invitedBy,
-			"handshake":           handshake,
-			"encrypted_group_key": encryptedGroupKey,
-			"is_muted":            muteInfo.IsMuted,
-			"is_pinned":           pinInfo.IsPinned,
-			"created_at":          chat.CreatedAt,
-		})
-	}
-
-	readInfo, err := h.messageApp.GetChatReadInfo(c.Context(), session.UserID, chat.ID)
-	if appErr, ok := err.(*domain.AppError); ok {
-		return c.Status(appErr.Status).JSON(fiber.Map{
-			"error":   appErr.Code,
-			"message": appErr.Msg,
-		})
-	}
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error":   "internal_error",
-			"message": "internal error",
-		})
-	}
-
-	readState := fiber.Map{
-		"last_read_message_id": readInfo.LastReadMessageID,
-		"last_read_at":         readInfo.LastReadAt,
+	chat := state.Chat
+	readState := chatReadStateResponse{}
+	if state.ReadInfo != nil {
+		readState.LastReadMessageID = state.ReadInfo.LastReadMessageID
+		readState.LastReadAt = state.ReadInfo.LastReadAt
 	}
 
 	other := h.chatApp.GetOtherMember(chat, session.UserID)
-
-	var peerReadState fiber.Map
-
-	if other != nil {
-		peerReadInfo, err := h.messageApp.GetChatReadInfo(c.Context(), other.ID, chat.ID)
-		if appErr, ok := err.(*domain.AppError); ok {
-			return c.Status(appErr.Status).JSON(fiber.Map{
-				"error":   appErr.Code,
-				"message": appErr.Msg,
-			})
-		}
-		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"error":   "internal_error",
-				"message": "internal error",
-			})
-		}
-
-		peerReadState = fiber.Map{
-			"last_read_message_id": peerReadInfo.LastReadMessageID,
-			"last_read_at":         peerReadInfo.LastReadAt,
+	var peerReadState *chatReadStateResponse
+	if other != nil && state.PeerReadInfo != nil {
+		peerReadState = &chatReadStateResponse{
+			LastReadMessageID: state.PeerReadInfo.LastReadMessageID,
+			LastReadAt:        state.PeerReadInfo.LastReadAt,
 		}
 	}
 
@@ -169,9 +79,9 @@ func (h *ChatHandler) GetChatByID(c *fiber.Ctx) error {
 	blockedByPeer := false
 
 	if other != nil {
-		if blockInfo, err := h.chatApp.GetBlockInfo(session.UserID, other.ID); err == nil && blockInfo != nil {
-			blockedByMe = blockInfo.BlockedByMe
-			blockedByPeer = blockInfo.BlockedByPeer
+		if state.BlockInfo != nil {
+			blockedByMe = state.BlockInfo.BlockedByMe
+			blockedByPeer = state.BlockInfo.BlockedByPeer
 		}
 		online = h.wsHub.IsInChat(other.ID, chat.ID)
 		lastSeenAt, _ = h.presenceApp.GetLastSeen(other.ID)
@@ -181,19 +91,19 @@ func (h *ChatHandler) GetChatByID(c *fiber.Ctx) error {
 		}
 	}
 
-	return c.JSON(fiber.Map{
-		"id":                 chat.ID,
-		"type":               chat.Type,
-		"members":            chat.Members,
-		"handshake":          chat.Handshake,
-		"read_state":         readState,
-		"peer_read_state":    peerReadState,
-		"online":             online,
-		"last_seen_at":       lastSeenAt,
-		"is_muted":           muteInfo.IsMuted,
-		"is_pinned":          pinInfo.IsPinned,
-		"is_blocked_by_me":   blockedByMe,
-		"is_blocked_by_peer": blockedByPeer,
-		"created_at":         chat.CreatedAt,
+	return c.JSON(chatDetailsResponse{
+		ID:              chat.ID,
+		Type:            chat.Type,
+		Members:         chat.Members,
+		Handshake:       chat.Handshake,
+		ReadState:       readState,
+		PeerReadState:   peerReadState,
+		Online:          online,
+		LastSeenAt:      lastSeenAt,
+		IsMuted:         state.Mute.IsMuted,
+		IsPinned:        state.Pin.IsPinned,
+		IsBlockedByMe:   blockedByMe,
+		IsBlockedByPeer: blockedByPeer,
+		CreatedAt:       chat.CreatedAt,
 	})
 }

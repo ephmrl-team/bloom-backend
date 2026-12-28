@@ -27,125 +27,14 @@ func (h *ChatHandler) CreateChat(c *fiber.Ctx) error {
 		})
 	}
 
-	switch req.Type {
-	case "private":
-		return h.createPrivateChat(c, sessionUser)
-	case "group":
-		return h.createGroupChat(c, sessionUser)
-	default:
+	if req.Type != "private" {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"error":   "invalid_request",
 			"message": "invalid chat type",
 		})
 	}
-}
 
-func (h *ChatHandler) createGroupChat(c *fiber.Ctx, sessionUser *domain.User) error {
-	var req struct {
-		Title   string   `json:"title"`
-		Members []Member `json:"members"`
-	}
-
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error":   "invalid_request",
-			"message": "invalid request body",
-		})
-	}
-
-	if len(req.Title) < 1 || len(req.Title) > 30 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error":   "invalid_request",
-			"message": "invalid title length",
-		})
-	}
-
-	if len(req.Members) > 100 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error":   "invalid_request",
-			"message": "too many members",
-		})
-	}
-
-	groupMembers, buildErr := h.BuildGroupMemberList(MembersRequest{
-		Members: req.Members,
-	}, sessionUser)
-	if buildErr != nil {
-		return c.Status(buildErr.Status).JSON(fiber.Map{
-			"error":   buildErr.Code,
-			"message": buildErr.Msg,
-		})
-	}
-
-	groupMembers, blockErr := h.filterBlockedMembers(sessionUser.ID, groupMembers)
-	if blockErr != nil {
-		return c.Status(blockErr.Status).JSON(fiber.Map{
-			"error":   blockErr.Code,
-			"message": blockErr.Msg,
-		})
-	}
-
-	creatorGroupMember := domain.GroupMember{
-		MemberID: sessionUser.ID,
-		Role:     "creator",
-	}
-	groupMembers = append(groupMembers, creatorGroupMember)
-
-	chat, err := h.chatApp.CreateGroupChat(c.Context(), req.Title, groupMembers, sessionUser.ID)
-	if appErr, ok := err.(*domain.AppError); ok {
-		return c.Status(appErr.Status).JSON(fiber.Map{
-			"error":   appErr.Code,
-			"message": appErr.Msg,
-		})
-	}
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error":   "internal_error",
-			"message": "internal error",
-		})
-	}
-
-	for i := range groupMembers {
-		member := groupMembers[i]
-
-		outMsg := struct {
-			*domain.Chat
-			Type                     string      `json:"type"`
-			ChatType                 string      `json:"chat_type"`
-			UserID                   string      `json:"user_id"`
-			Role                     string      `json:"role"`
-			InvitedBy                domain.User `json:"invited_by"`
-			domain.Handshake         `json:"handshake"`
-			domain.EncryptedGroupKey `json:"encrypted_group_key"`
-		}{
-			Chat:              chat,
-			Type:              "chat.new",
-			ChatType:          "group",
-			UserID:            sessionUser.PublicID,
-			Role:              "member",
-			InvitedBy:         *sessionUser,
-			Handshake:         member.Handshake,
-			EncryptedGroupKey: member.EncryptedGroupKey,
-		}
-
-		b, err := json.Marshal(outMsg)
-		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"error":   "internal_error",
-				"message": "internal error",
-			})
-		}
-
-		h.wsHub.SendToUser(member.MemberID, b)
-	}
-
-	return c.JSON(fiber.Map{
-		"id":         chat.ID,
-		"type":       chat.Type,
-		"title":      chat.Title,
-		"role":       "creator",
-		"created_at": chat.CreatedAt,
-	})
+	return h.createPrivateChat(c, sessionUser)
 }
 
 func (h *ChatHandler) createPrivateChat(c *fiber.Ctx, sessionUser *domain.User) error {
@@ -348,26 +237,4 @@ func (h *ChatHandler) createPrivateChat(c *fiber.Ctx, sessionUser *domain.User) 
 	h.wsHub.SendToUser(user.ID, b)
 
 	return c.JSON(chat)
-}
-
-func (h *ChatHandler) filterBlockedMembers(ownerID int, members []domain.GroupMember) ([]domain.GroupMember, *domain.AppError) {
-	memberIDs := make([]int, 0, len(members))
-	for _, member := range members {
-		if member.MemberID != ownerID {
-			memberIDs = append(memberIDs, member.MemberID)
-		}
-	}
-
-	blockedIDs, err := h.chatApp.GetBlockedUserIDs(ownerID, memberIDs)
-	if err != nil {
-		return nil, domain.Failed("failed to check block state")
-	}
-
-	filtered := make([]domain.GroupMember, 0, len(members))
-	for _, member := range members {
-		if member.MemberID == ownerID || !blockedIDs[member.MemberID] {
-			filtered = append(filtered, member)
-		}
-	}
-	return filtered, nil
 }

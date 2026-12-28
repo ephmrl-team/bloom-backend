@@ -8,7 +8,7 @@ import (
 )
 
 type MessageRepo interface {
-	Create(message *domain.Message) (*domain.Message, bool, error)
+	CreateAndMarkRead(message *domain.Message, userID int, readAt time.Time) (*domain.Message, bool, error)
 	MarkChatRead(chatID, userID, lastReadMessageID int, readAt time.Time) (*domain.ChatReadState, error)
 	GetChatReadInfo(chatID, userID int) (*domain.ChatReadInfo, error)
 	FilterMessageIDsByChat(chatID, userID int, ids []int) ([]int, error)
@@ -27,10 +27,6 @@ type MessageRepo interface {
 	HasThreadMessagesAfter(chatID, rootID, userID, afterID int) (bool, error)
 	Delete(chatID, messageID, userID int, forEveryone bool) (*domain.MessageDeletion, bool, error)
 	GetDeletionsAfter(chatID, userID, afterID, count int) ([]*domain.MessageDeletion, error)
-}
-
-type GroupMemberRepo interface {
-	GetByMemberAndChatID(ctx context.Context, memberID int, chatID int) (*domain.GroupMember, error)
 }
 
 type ChatApp interface {

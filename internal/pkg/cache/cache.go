@@ -1,9 +1,7 @@
 package cache
 
 import (
-	"bytes"
 	"context"
-	"encoding/gob"
 	"errors"
 	"fmt"
 	"reflect"
@@ -14,12 +12,40 @@ import (
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
+	"github.com/vmihailenco/msgpack/v5"
 )
 
 const (
 	prefix     = "bloom:"
 	opTimeout  = 300 * time.Millisecond
 	DefaultTTL = 5 * time.Minute
+)
+
+var (
+	rememberScript = redis.NewScript(`
+local v = redis.call('GET', KEYS[1])
+if not v then
+  v = ARGV[1]
+  redis.call('SET', KEYS[1], v)
+end
+local value = redis.call('GET', ARGV[2] .. v)
+if not value then
+  return {v, false}
+end
+return {v, value}
+`)
+	versionsScript = redis.NewScript(`
+local result = {}
+for i, key in ipairs(KEYS) do
+  local v = redis.call('GET', key)
+  if not v then
+    v = ARGV[i]
+    redis.call('SET', key, v)
+  end
+  result[i] = v
+end
+return result
+`)
 )
 
 type Client struct {
@@ -131,11 +157,15 @@ func (c *Client) versionKey(family, scope string) string {
 	return prefix + "ver:" + family + ":" + scope
 }
 
-func (c *Client) Key(family, scope, name, version string) string {
+func (c *Client) keyBase(family, scope, name string) string {
 	if scope == "" {
-		return prefix + family + ":" + name + ":v" + version
+		return prefix + family + ":" + name + ":v"
 	}
-	return prefix + family + ":" + scope + ":" + name + ":v" + version
+	return prefix + family + ":" + scope + ":" + name + ":v"
+}
+
+func (c *Client) Key(family, scope, name, version string) string {
+	return c.keyBase(family, scope, name) + version
 }
 
 func (c *Client) Version(ctx context.Context, family, scope string) (string, error) {
@@ -176,6 +206,17 @@ func (c *Client) Version(ctx context.Context, family, scope string) (string, err
 	return version, nil
 }
 
+func redisString(value any) (string, bool) {
+	switch v := value.(type) {
+	case string:
+		return v, true
+	case []byte:
+		return string(v), true
+	default:
+		return "", false
+	}
+}
+
 func (c *Client) Versions(ctx context.Context, family string, scopes []string) (map[string]string, error) {
 	if !c.enabled() {
 		return nil, errors.New("cache disabled")
@@ -209,17 +250,42 @@ func (c *Client) Versions(ctx context.Context, family string, scopes []string) (
 	metrics.ObserveCache("mget_versions", nil)
 
 	versions := make(map[string]string, len(unique))
+	missingScopes := make([]string, 0)
+	missingKeys := make([]string, 0)
+	missingVersions := make([]interface{}, 0)
 	for i, value := range values {
-		if version, ok := value.(string); ok && version != "" {
+		if version, ok := redisString(value); ok && version != "" {
 			versions[unique[i]] = version
 			continue
 		}
-		version, err := c.Version(ctx, family, unique[i])
+		missingScopes = append(missingScopes, unique[i])
+		missingKeys = append(missingKeys, keys[i])
+		missingVersions = append(missingVersions, uuid.NewString())
+	}
+
+	if len(missingKeys) > 0 {
+		cctx, cancel := context.WithTimeout(ctx, opTimeout)
+		created, err := versionsScript.Run(cctx, c.rdb, missingKeys, missingVersions...).Result()
+		cancel()
 		if err != nil {
+			metrics.ObserveCache("create_versions", err)
 			return nil, err
 		}
-		versions[unique[i]] = version
+		metrics.ObserveCache("create_versions", nil)
+
+		createdValues, ok := created.([]interface{})
+		if !ok || len(createdValues) != len(missingScopes) {
+			return nil, errors.New("unexpected redis script response")
+		}
+		for i, value := range createdValues {
+			version, ok := redisString(value)
+			if !ok || version == "" {
+				return nil, errors.New("empty cache version")
+			}
+			versions[missingScopes[i]] = version
+		}
 	}
+
 	return versions, nil
 }
 
@@ -274,15 +340,11 @@ func (c *Client) BumpMany(ctx context.Context, family string, scopes []string) {
 }
 
 func encode(value any) ([]byte, error) {
-	var buf bytes.Buffer
-	if err := gob.NewEncoder(&buf).Encode(value); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
+	return msgpack.Marshal(value)
 }
 
 func decode(data []byte, dst any) error {
-	return gob.NewDecoder(bytes.NewReader(data)).Decode(dst)
+	return msgpack.Unmarshal(data, dst)
 }
 
 func Decode[T any](data []byte) (T, error) {
@@ -291,9 +353,9 @@ func Decode[T any](data []byte) (T, error) {
 	return value, err
 }
 
-func (c *Client) GetValue(ctx context.Context, key string, dst any) (bool, error) {
+func (c *Client) getRaw(ctx context.Context, key string) ([]byte, bool, error) {
 	if !c.enabled() {
-		return false, nil
+		return nil, false, nil
 	}
 
 	cctx, cancel := context.WithTimeout(background(ctx), opTimeout)
@@ -302,17 +364,25 @@ func (c *Client) GetValue(ctx context.Context, key string, dst any) (bool, error
 	data, err := c.rdb.Get(cctx, key).Bytes()
 	if errors.Is(err, redis.Nil) {
 		metrics.ObserveCache("get", nil)
-		return false, nil
+		return nil, false, nil
 	}
 	if err != nil {
 		metrics.ObserveCache("get", err)
+		return nil, false, err
+	}
+	metrics.ObserveCache("get", nil)
+	return data, true, nil
+}
+
+func (c *Client) GetValue(ctx context.Context, key string, dst any) (bool, error) {
+	data, hit, err := c.getRaw(ctx, key)
+	if err != nil || !hit {
 		return false, err
 	}
 	if err := decode(data, dst); err != nil {
 		metrics.ObserveCache("get", err)
 		return false, err
 	}
-	metrics.ObserveCache("get", nil)
 	return true, nil
 }
 
@@ -433,38 +503,79 @@ func normalizeSlice[T any](value *T) {
 	}
 }
 
+func (c *Client) rememberGet(ctx context.Context, family, scope, name string) (string, []byte, bool, error) {
+	cctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+
+	result, err := rememberScript.Run(
+		cctx,
+		c.rdb,
+		[]string{c.versionKey(family, scope)},
+		uuid.NewString(),
+		c.keyBase(family, scope, name),
+	).Result()
+	if err != nil {
+		return "", nil, false, err
+	}
+
+	values, ok := result.([]interface{})
+	if !ok || len(values) < 2 {
+		return "", nil, false, errors.New("unexpected redis script response")
+	}
+	version, ok := redisString(values[0])
+	if !ok || version == "" {
+		return "", nil, false, errors.New("empty cache version")
+	}
+	if values[1] == nil {
+		return version, nil, false, nil
+	}
+	raw, ok := values[1].(string)
+	if ok {
+		return version, []byte(raw), true, nil
+	}
+	rawBytes, ok := values[1].([]byte)
+	if !ok {
+		return version, nil, false, nil
+	}
+	return version, rawBytes, true, nil
+}
+
 func Remember[T any](ctx context.Context, c *Client, family, scope, name string, ttl time.Duration, loader func() (*T, error)) (*T, error) {
 	if !c.enabled() {
 		return loader()
 	}
 
 	ctx = background(ctx)
-	version, err := c.Version(ctx, family, scope)
+	version, raw, hit, err := c.rememberGet(ctx, family, scope, name)
 	if err != nil {
+		metrics.ObserveCache("remember", err)
 		return loader()
 	}
+	metrics.ObserveCache("remember", nil)
 
 	key := c.Key(family, scope, name, version)
-	var cached T
-	if hit, err := c.GetValue(ctx, key, &cached); err == nil && hit {
-		normalizeSlice(&cached)
-		return &cached, nil
+	if hit {
+		var cached T
+		if err := decode(raw, &cached); err == nil {
+			normalizeSlice(&cached)
+			return &cached, nil
+		}
 	}
 
 	value, err := c.do(key, func() (any, error) {
-		var again T
-		if hit, err := c.GetValue(ctx, key, &again); err == nil && hit {
-			data, err := encode(&again)
-			if err != nil {
-				return nil, err
+		if data, hit, err := c.getRaw(ctx, key); err == nil && hit {
+			var again T
+			if err := decode(data, &again); err == nil {
+				normalizeSlice(&again)
+				return &again, nil
 			}
-			return data, nil
 		}
 
 		loaded, err := loader()
 		if err != nil || loaded == nil {
 			return nil, err
 		}
+		normalizeSlice(loaded)
 
 		data, err := encode(loaded)
 		if err != nil {
@@ -473,7 +584,7 @@ func Remember[T any](ctx context.Context, c *Client, family, scope, name string,
 		if err := c.setRaw(ctx, key, data, ttl); err != nil {
 			logger.LogError(err.Error(), "cache_set")
 		}
-		return data, nil
+		return loaded, nil
 	})
 	if err != nil {
 		return nil, err
@@ -482,14 +593,10 @@ func Remember[T any](ctx context.Context, c *Client, family, scope, name string,
 		return nil, nil
 	}
 
-	data, ok := value.([]byte)
-	if !ok {
-		return loader()
+	result, ok := value.(*T)
+	if !ok || result == nil {
+		return nil, nil
 	}
-	var result T
-	if err := decode(data, &result); err != nil {
-		return loader()
-	}
-	normalizeSlice(&result)
-	return &result, nil
+	normalizeSlice(result)
+	return result, nil
 }

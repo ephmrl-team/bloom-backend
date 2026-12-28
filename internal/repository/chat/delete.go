@@ -65,7 +65,6 @@ func (r *ChatRepo) Delete(id int) error {
 	chatDataScope := "chat:" + strconv.Itoa(id)
 
 	r.cache.Bump(nil, "chat", chatScope)
-	r.cache.Bump(nil, "group", chatDataScope)
 	r.cache.Bump(nil, "chatdata", chatDataScope)
 
 	messageScopes := make([]string, 0, len(messageIDs))

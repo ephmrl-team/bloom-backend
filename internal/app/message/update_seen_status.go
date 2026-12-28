@@ -14,10 +14,6 @@ func (m *MessageApp) UpdateMessagesSeenStatus(ctx context.Context, userID, chatI
 		return nil, nil, nil, err
 	}
 
-	if chat.Type != "private" {
-		return nil, nil, nil, domain.InvalidRequest("read receipts are not supported for group chats")
-	}
-
 	if len(messageIDs) == 0 {
 		return nil, nil, nil, domain.InvalidData("no message ids provided")
 	}
