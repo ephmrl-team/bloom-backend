@@ -78,6 +78,10 @@ func HandleWS(hub *types.Hub) func(c *websocket.Conn) {
 				handleTyping(hub, session, chatEvent.ChatID, true)
 			case "typing.stop":
 				handleTyping(hub, session, chatEvent.ChatID, false)
+			case "recording.start":
+				handleRecording(hub, session, chatEvent.ChatID, true)
+			case "recording.stop":
+				handleRecording(hub, session, chatEvent.ChatID, false)
 			}
 		}
 	}
