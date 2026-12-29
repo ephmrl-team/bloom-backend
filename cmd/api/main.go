@@ -14,6 +14,7 @@ import (
 	blockapp "github.com/ephmrl-team/bloom-backend/internal/app/block"
 	chatapp "github.com/ephmrl-team/bloom-backend/internal/app/chat"
 	exchangeapp "github.com/ephmrl-team/bloom-backend/internal/app/exchange"
+	favoriteapp "github.com/ephmrl-team/bloom-backend/internal/app/favorite"
 	keysapp "github.com/ephmrl-team/bloom-backend/internal/app/keys"
 	mediaapp "github.com/ephmrl-team/bloom-backend/internal/app/media"
 	messageapp "github.com/ephmrl-team/bloom-backend/internal/app/message"
@@ -34,6 +35,7 @@ import (
 	chatrepo "github.com/ephmrl-team/bloom-backend/internal/repository/chat"
 	chatmuterepo "github.com/ephmrl-team/bloom-backend/internal/repository/chat_mute"
 	chatpinrepo "github.com/ephmrl-team/bloom-backend/internal/repository/chat_pin"
+	favoriterepo "github.com/ephmrl-team/bloom-backend/internal/repository/favorite"
 	keysrepo "github.com/ephmrl-team/bloom-backend/internal/repository/keys"
 	mediarepo "github.com/ephmrl-team/bloom-backend/internal/repository/media"
 	messagerepo "github.com/ephmrl-team/bloom-backend/internal/repository/message"
@@ -45,6 +47,7 @@ import (
 	authhandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/auth"
 	chathandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/chat"
 	exchangehandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/exchange"
+	favoritehandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/favorite"
 	keyshandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/keys"
 	mediahandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/media"
 	messagehandler "github.com/ephmrl-team/bloom-backend/internal/transport/http/message"
@@ -86,6 +89,7 @@ func main() {
 	userRepo := userrepo.NewUserRepo(db, cacheClient)
 	userBlockRepo := userblockrepo.NewUserBlockRepo(db, cacheClient)
 	reportRepo := reportrepo.NewReportRepo(db)
+	favoriteRepo := favoriterepo.NewFavoriteRepo(db)
 	chatRepo := chatrepo.NewChatRepo(db, userRepo, cacheClient)
 	chatMuteRepo := chatmuterepo.NewChatMuteRepo(db, cacheClient)
 	chatPinRepo := chatpinrepo.NewChatPinRepo(db, cacheClient)
@@ -107,6 +111,7 @@ func main() {
 	chatApp := chatapp.NewChatApp(chatRepo, messageRepo, chatMuteRepo, chatPinRepo, userBlockRepo)
 	messageApp := messageapp.NewMessageApp(messageRepo, chatApp, userBlockRepo)
 	reportApp := reportapp.NewReportApp(reportRepo, userRepo)
+	favoriteApp := favoriteapp.NewFavoriteApp(favoriteRepo)
 	mediaApp := mediaapp.NewMediaApp(mediaRepo, filesStorage, cfg.MediaSettings())
 
 	go func() {
@@ -153,6 +158,7 @@ func main() {
 	sessionHandler := sessionhandler.NewSessionHandler(sessionApp, chatRepo, hub)
 	keysHandler := keyshandler.NewKeysHandler(keysApp)
 	reportHandler := reporthandler.NewReportHandler(reportApp)
+	favoriteHandler := favoritehandler.NewFavoriteHandler(favoriteApp)
 	mediaHandler := mediahandler.NewMediaHandler(mediaApp)
 
 	fiberApp := fiber.New(fiber.Config{
@@ -200,6 +206,7 @@ func main() {
 	exchangeGroup := fiberApp.Group("/exchange")
 	userGroup := fiberApp.Group("/user")
 	chatGroup := fiberApp.Group("/chat")
+	favoriteGroup := fiberApp.Group("/favorite")
 	messageGroup := fiberApp.Group("/message")
 	mediaGroup := fiberApp.Group("/media")
 	sessionGroup := fiberApp.Group("/session")
@@ -228,6 +235,9 @@ func main() {
 	userGroup.Get("/keys/:type", authMiddleware.Handle(), keysHandler.GetUserKeys)
 
 	fiberApp.Post("/report", authMiddleware.Handle(), reportHandler.Create)
+	favoriteGroup.Post("/create", authMiddleware.Handle(), favoriteHandler.Create)
+	fiberApp.Get("/favorites", authMiddleware.Handle(), favoriteHandler.List)
+	favoriteGroup.Post("/:id/delete", authMiddleware.Handle(), favoriteHandler.Delete)
 	chatGroup.Post("/create", authMiddleware.Handle(), chatHandler.CreateChat)
 	chatGroup.Get("/:id", authMiddleware.Handle(), chatHandler.GetChatByID)
 	chatGroup.Get("/:id/presence", authMiddleware.Handle(), chatHandler.GetChatPresence)
