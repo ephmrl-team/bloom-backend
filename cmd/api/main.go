@@ -110,12 +110,12 @@ func main() {
 	exchangeApp := exchangeapp.NewExchangeApp(sessionApp, userRepo, rdb)
 	presenceApp := presenceapp.NewPresenceApp(rdb)
 	blockApp := blockapp.NewBlockApp(userRepo, userBlockRepo)
-	userApp := userapp.NewUserApp(userRepo, presenceApp, rdb, storage, cfg.AvatarSettings())
-	chatApp := chatapp.NewChatApp(chatRepo, messageRepo, chatMuteRepo, chatPinRepo, userBlockRepo)
+	mediaApp := mediaapp.NewMediaApp(mediaRepo, filesStorage, cfg.MediaSettings())
+	userApp := userapp.NewUserApp(userRepo, presenceApp, rdb, storage, cfg.AvatarSettings(), mediaApp)
+	chatApp := chatapp.NewChatApp(chatRepo, messageRepo, chatMuteRepo, chatPinRepo, userBlockRepo, chatRepo, mediaApp)
 	messageApp := messageapp.NewMessageApp(messageRepo, chatApp, userBlockRepo, activityTracker)
 	reportApp := reportapp.NewReportApp(reportRepo, userRepo)
 	favoriteApp := favoriteapp.NewFavoriteApp(favoriteRepo)
-	mediaApp := mediaapp.NewMediaApp(mediaRepo, filesStorage, cfg.MediaSettings())
 
 	go func() {
 		ctx := context.Background()
@@ -254,6 +254,8 @@ func main() {
 	chatGroup.Post("/:id/unmute", authMiddleware.Handle(), chatHandler.UnmuteChat)
 	chatGroup.Post("/:id/pin", authMiddleware.Handle(), chatHandler.PinChat)
 	chatGroup.Post("/:id/unpin", authMiddleware.Handle(), chatHandler.UnpinChat)
+	chatGroup.Put("/:id/wallpaper", authMiddleware.Handle(), chatHandler.SetWallpaper)
+	chatGroup.Delete("/:id/wallpaper", authMiddleware.Handle(), chatHandler.DeleteWallpaper)
 	chatGroup.Post("/:id/delete", authMiddleware.Handle(), chatHandler.DeleteChat)
 
 	fiberApp.Get("/chats", authMiddleware.Handle(), chatHandler.GetChatsByUserID)

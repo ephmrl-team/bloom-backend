@@ -8,10 +8,13 @@ import (
 )
 
 func (a *UserApp) DeleteAccount(ctx context.Context, userID int, publicID string) ([]int, []int, error) {
-	deletedChatIDs, affectedPeerIDs, err := a.users.DeleteAccount(ctx, userID)
+	deletedChatIDs, affectedPeerIDs, uploadRefs, err := a.users.DeleteAccount(ctx, userID)
 	if err != nil {
 		logger.LogError(err.Error(), "user-app")
 		return nil, nil, domain.Failed("failed to delete account")
+	}
+	if a.mediaUploads != nil {
+		a.mediaUploads.DeleteUploads(ctx, uploadRefs)
 	}
 
 	if a.presence != nil {

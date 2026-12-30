@@ -8,13 +8,13 @@ import (
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
 )
 
-func (r *ChatRepo) DeleteForUser(chatID, userID int) (*domain.ChatDeletion, error) {
+func (r *ChatRepo) DeleteForUser(chatID, userID int) (*domain.ChatDeletion, []domain.MediaUploadRef, error) {
 	start := time.Now()
 
 	tx, err := r.db.Beginx()
 	if err != nil {
 		metrics.ObserveDB("chat_delete_for_user", time.Since(start), err)
-		return nil, err
+		return nil, nil, err
 	}
 	defer tx.Rollback()
 
@@ -35,13 +35,23 @@ func (r *ChatRepo) DeleteForUser(chatID, userID int) (*domain.ChatDeletion, erro
 	`, chatID, userID)
 	if err != nil {
 		metrics.ObserveDB("chat_delete_for_user", time.Since(start), err)
-		return nil, err
+		return nil, nil, err
 	}
 
 	messageIDs := []int{}
 	if err := tx.Select(&messageIDs, `SELECT id FROM messages WHERE chat_id = $1`, chatID); err != nil {
 		metrics.ObserveDB("chat_delete_for_user", time.Since(start), err)
-		return nil, err
+		return nil, nil, err
+	}
+
+	var uploadRefs []domain.MediaUploadRef
+	if err := tx.Select(&uploadRefs, `
+		DELETE FROM chat_local_wallpapers
+		WHERE chat_id = $1 AND user_id = $2
+		RETURNING upload_id, uploader_id AS user_id
+	`, chatID, userID); err != nil {
+		metrics.ObserveDB("chat_delete_for_user", time.Since(start), err)
+		return nil, nil, err
 	}
 
 	if _, err := tx.Exec(`
@@ -49,7 +59,7 @@ func (r *ChatRepo) DeleteForUser(chatID, userID int) (*domain.ChatDeletion, erro
 		WHERE chat_id = $1 AND user_id = $2
 	`, chatID, userID); err != nil {
 		metrics.ObserveDB("chat_delete_for_user", time.Since(start), err)
-		return nil, err
+		return nil, nil, err
 	}
 
 	if _, err := tx.Exec(`
@@ -57,7 +67,7 @@ func (r *ChatRepo) DeleteForUser(chatID, userID int) (*domain.ChatDeletion, erro
 		WHERE chat_id = $1 AND user_id = $2
 	`, chatID, userID); err != nil {
 		metrics.ObserveDB("chat_delete_for_user", time.Since(start), err)
-		return nil, err
+		return nil, nil, err
 	}
 
 	if _, err := tx.Exec(`
@@ -65,13 +75,13 @@ func (r *ChatRepo) DeleteForUser(chatID, userID int) (*domain.ChatDeletion, erro
 		WHERE chat_id = $1 AND user_id = $2
 	`, chatID, userID); err != nil {
 		metrics.ObserveDB("chat_delete_for_user", time.Since(start), err)
-		return nil, err
+		return nil, nil, err
 	}
 
 	err = tx.Commit()
 	metrics.ObserveDB("chat_delete_for_user", time.Since(start), err)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	deletion.ForEveryone = false
@@ -90,5 +100,5 @@ func (r *ChatRepo) DeleteForUser(chatID, userID int) (*domain.ChatDeletion, erro
 	})
 	r.cache.Bump(nil, "pin", "user:"+strconv.Itoa(userID))
 
-	return &deletion, nil
+	return &deletion, uploadRefs, nil
 }

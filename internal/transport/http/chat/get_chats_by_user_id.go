@@ -22,6 +22,8 @@ type chatListItem struct {
 	IsPinned        bool                  `json:"is_pinned"`
 	IsBlockedByMe   bool                  `json:"is_blocked_by_me"`
 	IsBlockedByPeer bool                  `json:"is_blocked_by_peer"`
+	SharedWallpaper *domain.ChatWallpaper `json:"shared_wallpaper,omitempty"`
+	LocalWallpaper  *domain.ChatWallpaper `json:"local_wallpaper,omitempty"`
 	CreatedAt       time.Time             `json:"created_at"`
 }
 
@@ -114,6 +116,8 @@ func (h *ChatHandler) GetChatsByUserID(c *fiber.Ctx) error {
 			IsPinned:        chat.IsPinned,
 			IsBlockedByMe:   chat.IsBlockedByMe,
 			IsBlockedByPeer: chat.IsBlockedByPeer,
+			SharedWallpaper: chat.SharedWallpaper,
+			LocalWallpaper:  chat.LocalWallpaper,
 			CreatedAt:       chat.CreatedAt,
 		})
 	}

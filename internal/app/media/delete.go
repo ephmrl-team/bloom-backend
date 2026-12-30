@@ -41,3 +41,28 @@ func (m *MediaApp) DeleteFile(ctx context.Context, userID int, uploadID int64) e
 
 	return nil
 }
+
+func (m *MediaApp) ValidateUpload(ctx context.Context, userID int, uploadID int64) error {
+	if uploadID <= 0 {
+		return domain.InvalidData("invalid upload id")
+	}
+	upload, err := m.repo.GetUploadByID(ctx, userID, uploadID)
+	if err != nil {
+		return mapMediaError(err, "failed to get upload")
+	}
+	if upload.Status != "confirmed" {
+		return domain.UploadNotFound("upload not found")
+	}
+	return nil
+}
+
+func (m *MediaApp) DeleteUploads(ctx context.Context, refs []domain.MediaUploadRef) {
+	for _, ref := range refs {
+		if ref.UploadID <= 0 || ref.UserID <= 0 {
+			continue
+		}
+		if err := m.DeleteFile(ctx, ref.UserID, ref.UploadID); err != nil {
+			continue
+		}
+	}
+}

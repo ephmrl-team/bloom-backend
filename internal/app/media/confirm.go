@@ -44,6 +44,7 @@ func (m *MediaApp) Confirm(
 			FileURL:      fileURL,
 			Size:         upload.ActualSize,
 			ChargedBytes: upload.ChargedBytes,
+			UploadID:     upload.ID,
 		}, nil
 	case "expired":
 		return nil, domain.UploadExpired("upload expired")
@@ -118,5 +119,6 @@ func (m *MediaApp) Confirm(
 		FileURL:      fileURL,
 		Size:         result.ActualSize,
 		ChargedBytes: result.ChargedBytes,
+		UploadID:     upload.ID,
 	}, nil
 }

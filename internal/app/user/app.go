@@ -9,13 +9,14 @@ import (
 )
 
 type UserApp struct {
-	users    UserRepo
-	presence PresenceCleaner
-	rdb      *redis.Client
-	storage  *objectstorage.Storage
-	avatar   config.AvatarConfig
-	uploads  *upload.Tracker
-	locks    *keyedlock.Locks
+	users        UserRepo
+	presence     PresenceCleaner
+	rdb          *redis.Client
+	storage      *objectstorage.Storage
+	avatar       config.AvatarConfig
+	uploads      *upload.Tracker
+	locks        *keyedlock.Locks
+	mediaUploads MediaUploads
 }
 
 func NewUserApp(
@@ -24,13 +25,15 @@ func NewUserApp(
 	rdb *redis.Client,
 	storage *objectstorage.Storage,
 	avatar config.AvatarConfig,
+	mediaUploads MediaUploads,
 ) *UserApp {
 	return &UserApp{
-		users:    users,
-		presence: presence,
-		rdb:      rdb,
-		storage:  storage,
-		avatar:   avatar,
+		users:        users,
+		presence:     presence,
+		rdb:          rdb,
+		storage:      storage,
+		avatar:       avatar,
+		mediaUploads: mediaUploads,
 		uploads: upload.NewTracker(upload.Limits{
 			MaxPending:   avatar.MaxPending,
 			MaxPerWindow: avatar.PresignPerHour,

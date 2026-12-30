@@ -15,10 +15,13 @@ func (c *ChatApp) DeleteChat(ctx context.Context, user_id, chatID int, forEveryo
 	}
 
 	if !forEveryone {
-		deletion, err := c.chats.DeleteForUser(chat.ID, user_id)
+		deletion, refs, err := c.chats.DeleteForUser(chat.ID, user_id)
 		if err != nil {
 			logger.LogError(err.Error(), "chat-app")
 			return nil, nil, nil, domain.Failed("failed to delete chat")
+		}
+		if c.uploads != nil {
+			c.uploads.DeleteUploads(ctx, refs)
 		}
 
 		return deletion, chat, nil, nil
@@ -29,9 +32,13 @@ func (c *ChatApp) DeleteChat(ctx context.Context, user_id, chatID int, forEveryo
 		recipientIDs = append(recipientIDs, other.ID)
 	}
 
-	if err := c.chats.Delete(chat.ID); err != nil {
+	refs, err := c.chats.Delete(chat.ID)
+	if err != nil {
 		logger.LogError(err.Error(), "chat-app")
 		return nil, nil, nil, domain.Failed("failed to delete chat")
+	}
+	if c.uploads != nil {
+		c.uploads.DeleteUploads(ctx, refs)
 	}
 
 	return &domain.ChatDeletion{

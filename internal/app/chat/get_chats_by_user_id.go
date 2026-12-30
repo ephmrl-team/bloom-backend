@@ -39,6 +39,24 @@ func (c *ChatApp) GetChatsByUserID(user_id int) ([]*domain.ChatWithLastMessage, 
 		}
 	}
 
+	sharedWallpapers, err := c.wallpapers.GetSharedWallpapers(chatIDs)
+	if err != nil {
+		logger.LogError(err.Error(), "chat-app")
+	} else {
+		for _, chat := range chats {
+			chat.SharedWallpaper = sharedWallpapers[chat.ID]
+		}
+	}
+
+	localWallpapers, err := c.wallpapers.GetLocalWallpapers(user_id, chatIDs)
+	if err != nil {
+		logger.LogError(err.Error(), "chat-app")
+	} else {
+		for _, chat := range chats {
+			chat.LocalWallpaper = localWallpapers[chat.ID]
+		}
+	}
+
 	type privateChat struct {
 		chat   *domain.ChatWithLastMessage
 		peerID int

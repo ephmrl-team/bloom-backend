@@ -39,11 +39,24 @@ func (c *ChatApp) GetChatState(ctx context.Context, user_id, chatID int) (*domai
 		return nil, domain.Failed("failed to get chat read info")
 	}
 
+	sharedWallpaper, err := c.wallpapers.GetSharedWallpaper(chat.ID)
+	if err != nil {
+		logger.LogError(err.Error(), "chat-app")
+		return nil, domain.Failed("failed to get shared wallpaper")
+	}
+	localWallpaper, err := c.wallpapers.GetLocalWallpaper(chat.ID, user_id)
+	if err != nil {
+		logger.LogError(err.Error(), "chat-app")
+		return nil, domain.Failed("failed to get local wallpaper")
+	}
+
 	state := &domain.ChatState{
-		Chat:     chat,
-		Mute:     muteInfo,
-		Pin:      pinInfo,
-		ReadInfo: readInfos[[2]int{chat.ID, user_id}],
+		Chat:            chat,
+		Mute:            muteInfo,
+		Pin:             pinInfo,
+		ReadInfo:        readInfos[[2]int{chat.ID, user_id}],
+		SharedWallpaper: sharedWallpaper,
+		LocalWallpaper:  localWallpaper,
 	}
 
 	if other != nil {

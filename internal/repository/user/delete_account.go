@@ -12,7 +12,7 @@ import (
 	"github.com/lib/pq"
 )
 
-func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int, error) {
+func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int, []domain.MediaUploadRef, error) {
 	start := time.Now()
 	deletedChatIDs := []int{}
 	affectedPeerIDs := []int{}
@@ -20,7 +20,7 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
 		metrics.ObserveDB("user_delete_account", time.Since(start), err)
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	defer tx.Rollback()
 
@@ -28,7 +28,7 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 	err = tx.GetContext(ctx, &deletedUser, `SELECT id, public_id, auth_lookup_id, username FROM users WHERE id = $1`, userID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		metrics.ObserveDB("user_delete_account", time.Since(start), err)
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	rows, err := tx.QueryContext(ctx, `
@@ -46,14 +46,14 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 	`, userID)
 	if err != nil {
 		metrics.ObserveDB("user_delete_account", time.Since(start), err)
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	for rows.Next() {
 		var chatID, peerID int
 		if err := rows.Scan(&chatID, &peerID); err != nil {
 			rows.Close()
 			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		deletedChatIDs = append(deletedChatIDs, chatID)
 		affectedPeerIDs = append(affectedPeerIDs, peerID)
@@ -61,14 +61,14 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 	if err := rows.Err(); err != nil {
 		rows.Close()
 		metrics.ObserveDB("user_delete_account", time.Since(start), err)
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	rows.Close()
 
 	readStateRows, err := tx.QueryContext(ctx, `SELECT DISTINCT chat_id FROM chat_read_state WHERE user_id = $1`, userID)
 	if err != nil {
 		metrics.ObserveDB("user_delete_account", time.Since(start), err)
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	userReadStateChatIDs := []int{}
 	for readStateRows.Next() {
@@ -76,14 +76,14 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 		if err := readStateRows.Scan(&chatID); err != nil {
 			readStateRows.Close()
 			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		userReadStateChatIDs = append(userReadStateChatIDs, chatID)
 	}
 	if err := readStateRows.Err(); err != nil {
 		readStateRows.Close()
 		metrics.ObserveDB("user_delete_account", time.Since(start), err)
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	readStateRows.Close()
 
@@ -91,7 +91,7 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 	if len(deletedChatIDs) > 0 {
 		if err := tx.SelectContext(ctx, &messageIDs, `SELECT id FROM messages WHERE chat_id = ANY($1)`, pq.Array(deletedChatIDs)); err != nil {
 			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
 
@@ -99,31 +99,31 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 	if len(deletedChatIDs) > 0 {
 		if err := tx.SelectContext(ctx, &muteUserIDs, `SELECT DISTINCT user_id FROM chat_mute_state WHERE chat_id = ANY($1) OR user_id = $2`, pq.Array(deletedChatIDs), userID); err != nil {
 			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	} else {
 		if err := tx.SelectContext(ctx, &muteUserIDs, `SELECT DISTINCT user_id FROM chat_mute_state WHERE user_id = $1`, userID); err != nil {
 			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
 
 	userMutedChatIDs := []int{}
 	if err := tx.SelectContext(ctx, &userMutedChatIDs, `SELECT chat_id FROM chat_mute_state WHERE user_id = $1`, userID); err != nil {
 		metrics.ObserveDB("user_delete_account", time.Since(start), err)
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	pinUserIDs := []int{}
 	if len(deletedChatIDs) > 0 {
 		if err := tx.SelectContext(ctx, &pinUserIDs, `SELECT DISTINCT user_id FROM chat_pin_state WHERE chat_id = ANY($1) OR user_id = $2`, pq.Array(deletedChatIDs), userID); err != nil {
 			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	} else {
 		if err := tx.SelectContext(ctx, &pinUserIDs, `SELECT DISTINCT user_id FROM chat_pin_state WHERE user_id = $1`, userID); err != nil {
 			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
 
@@ -134,37 +134,63 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 		WHERE blocker_id = $1 OR blocked_id = $1
 	`, userID); err != nil {
 		metrics.ObserveDB("user_delete_account", time.Since(start), err)
-		return nil, nil, err
+		return nil, nil, nil, err
+	}
+
+	var uploadRefs []domain.MediaUploadRef
+	if err := tx.SelectContext(ctx, &uploadRefs, `
+		SELECT upload_id, user_id
+		FROM (
+			SELECT upload_id, uploader_id AS user_id FROM chat_wallpapers WHERE chat_id = ANY($1)
+			UNION ALL
+			SELECT upload_id, uploader_id AS user_id FROM chat_local_wallpapers WHERE chat_id = ANY($1)
+			UNION ALL
+			SELECT upload_id, uploader_id AS user_id FROM chat_local_wallpapers WHERE user_id = $2
+		) refs
+	`, pq.Array(deletedChatIDs), userID); err != nil {
+		metrics.ObserveDB("user_delete_account", time.Since(start), err)
+		return nil, nil, nil, err
 	}
 
 	if len(deletedChatIDs) > 0 {
 		chatIDs := pq.Array(deletedChatIDs)
+		if _, err := tx.ExecContext(ctx, `DELETE FROM chat_wallpapers WHERE chat_id = ANY($1)`, chatIDs); err != nil {
+			metrics.ObserveDB("user_delete_account", time.Since(start), err)
+			return nil, nil, nil, err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM chat_local_wallpapers WHERE chat_id = ANY($1) OR user_id = $2`, chatIDs, userID); err != nil {
+			metrics.ObserveDB("user_delete_account", time.Since(start), err)
+			return nil, nil, nil, err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM messages WHERE chat_id = ANY($1)`, chatIDs); err != nil {
 			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM chat_read_state WHERE chat_id = ANY($1) OR user_id = $2`, chatIDs, userID); err != nil {
 			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM chat_mute_state WHERE chat_id = ANY($1) OR user_id = $2`, chatIDs, userID); err != nil {
 			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM chat_pin_state WHERE chat_id = ANY($1) OR user_id = $2`, chatIDs, userID); err != nil {
 			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM chats WHERE id = ANY($1)`, chatIDs); err != nil {
 			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
+	} else if _, err := tx.ExecContext(ctx, `DELETE FROM chat_local_wallpapers WHERE user_id = $1`, userID); err != nil {
+		metrics.ObserveDB("user_delete_account", time.Since(start), err)
+		return nil, nil, nil, err
 	}
 
 	sessionRows, err := tx.QueryContext(ctx, `SELECT id, token FROM sessions WHERE user_id = $1`, userID)
 	if err != nil {
 		metrics.ObserveDB("user_delete_account", time.Since(start), err)
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	deletedSessionIDs := []int{}
 	deletedSessionTokens := []string{}
@@ -174,7 +200,7 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 		if err := sessionRows.Scan(&sessionID, &token); err != nil {
 			sessionRows.Close()
 			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		deletedSessionIDs = append(deletedSessionIDs, sessionID)
 		deletedSessionTokens = append(deletedSessionTokens, token)
@@ -182,7 +208,7 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 	if err := sessionRows.Err(); err != nil {
 		sessionRows.Close()
 		metrics.ObserveDB("user_delete_account", time.Since(start), err)
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	sessionRows.Close()
 
@@ -198,14 +224,14 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 	} {
 		if _, err := tx.ExecContext(ctx, query, userID); err != nil {
 			metrics.ObserveDB("user_delete_account", time.Since(start), err)
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
 
 	err = tx.Commit()
 	metrics.ObserveDB("user_delete_account", time.Since(start), err)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	if deletedUser.ID != 0 {
@@ -295,5 +321,5 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 	addChatDataScope(userReadStateChatIDs)
 	r.cache.BumpMany(ctx, "chatdata", chatDataScopes)
 
-	return deletedChatIDs, affectedPeerIDs, nil
+	return deletedChatIDs, affectedPeerIDs, uploadRefs, nil
 }

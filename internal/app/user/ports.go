@@ -10,6 +10,10 @@ type PresenceCleaner interface {
 	Delete(userID int) error
 }
 
+type MediaUploads interface {
+	DeleteUploads(ctx context.Context, refs []domain.MediaUploadRef)
+}
+
 type UserRepo interface {
 	GetByID(id int) (*domain.User, error)
 	GetByUsername(username string) (*domain.User, error)
@@ -19,7 +23,7 @@ type UserRepo interface {
 	GetByPublicID(id string) (*domain.User, error)
 	GetUsersByPublicIDs(ids []string) ([]domain.User, error)
 	GetUsersByIDs(ids []int) ([]domain.User, error)
-	DeleteAccount(ctx context.Context, userID int) ([]int, []int, error)
+	DeleteAccount(ctx context.Context, userID int) ([]int, []int, []domain.MediaUploadRef, error)
 	UpdateAvatar(id int, filename string, thumbhash *string) (*domain.User, error)
 	ClearAvatar(id int) (*domain.User, error)
 	CountByAvatar(filename string) (int, error)

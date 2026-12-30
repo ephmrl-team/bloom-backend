@@ -1,6 +1,9 @@
 package chat
 
 import (
+	"context"
+	"time"
+
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 )
 
@@ -10,9 +13,25 @@ type ChatRepo interface {
 	GetByID(id int) (*domain.Chat, error)
 	GetWithUsers(id, recipient int) (*domain.Chat, error)
 	GetByUserID(userID int) ([]*domain.ChatWithLastMessage, error)
-	Delete(id int) error
-	DeleteForUser(chatID, userID int) (*domain.ChatDeletion, error)
+	Delete(id int) ([]domain.MediaUploadRef, error)
+	DeleteForUser(chatID, userID int) (*domain.ChatDeletion, []domain.MediaUploadRef, error)
 	GetMembership(id int) ([]domain.Member, error)
+}
+
+type ChatWallpaperRepo interface {
+	GetSharedWallpaper(chatID int) (*domain.ChatWallpaper, error)
+	GetLocalWallpaper(chatID, userID int) (*domain.ChatWallpaper, error)
+	GetSharedWallpapers(chatIDs []int) (map[int]*domain.ChatWallpaper, error)
+	GetLocalWallpapers(userID int, chatIDs []int) (map[int]*domain.ChatWallpaper, error)
+	SetSharedWallpaper(chatID, uploaderID int, uploadID int64, payload string, updatedAt time.Time) (*domain.ChatWallpaper, *domain.MediaUploadRef, error)
+	SetLocalWallpaper(chatID, userID int, uploadID int64, payload string, updatedAt time.Time) (*domain.ChatWallpaper, *domain.MediaUploadRef, error)
+	DeleteSharedWallpaper(chatID int) (*domain.MediaUploadRef, error)
+	DeleteLocalWallpaper(chatID, userID int) (*domain.MediaUploadRef, error)
+}
+
+type MediaUploads interface {
+	ValidateUpload(ctx context.Context, userID int, uploadID int64) error
+	DeleteUploads(ctx context.Context, refs []domain.MediaUploadRef)
 }
 
 type MessageRepo interface {

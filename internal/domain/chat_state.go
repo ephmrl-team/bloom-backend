@@ -7,4 +7,7 @@ type ChatState struct {
 	ReadInfo     *ChatReadInfo
 	PeerReadInfo *ChatReadInfo
 	BlockInfo    *UserBlockInfo
+
+	SharedWallpaper *ChatWallpaper
+	LocalWallpaper  *ChatWallpaper
 }

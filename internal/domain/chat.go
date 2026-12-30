@@ -75,4 +75,7 @@ type ChatWithLastMessage struct {
 	IsPinned              bool       `json:"is_pinned"`
 	IsBlockedByMe         bool       `json:"is_blocked_by_me"`
 	IsBlockedByPeer       bool       `json:"is_blocked_by_peer"`
+
+	SharedWallpaper *ChatWallpaper `json:"shared_wallpaper,omitempty"`
+	LocalWallpaper  *ChatWallpaper `json:"local_wallpaper,omitempty"`
 }
