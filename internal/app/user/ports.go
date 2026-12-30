@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
 )
@@ -11,6 +12,7 @@ type PresenceCleaner interface {
 }
 
 type MediaUploads interface {
+	ValidateUpload(ctx context.Context, userID int, uploadID int64) error
 	DeleteUploads(ctx context.Context, refs []domain.MediaUploadRef)
 }
 
@@ -27,4 +29,7 @@ type UserRepo interface {
 	UpdateAvatar(id int, filename string, thumbhash *string) (*domain.User, error)
 	ClearAvatar(id int) (*domain.User, error)
 	CountByAvatar(filename string) (int, error)
+	GetWallpaper(userID int) (*domain.ChatWallpaper, error)
+	SetWallpaper(userID int, uploadID int64, payload string, updatedAt time.Time) (*domain.ChatWallpaper, *domain.MediaUploadRef, error)
+	DeleteWallpaper(userID int) (*domain.MediaUploadRef, error)
 }

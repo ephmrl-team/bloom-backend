@@ -17,6 +17,9 @@ type UserApp interface {
 	PresignAvatar(userID int, req *domain.PresignAvatarRequest) (*objectstorage.PresignedUpload, error)
 	ConfirmAvatar(userID int, req *domain.ConfirmAvatarRequest) (*domain.User, error)
 	DeleteAvatar(userID int) (*domain.User, error)
+	GetWallpaper(ctx context.Context, userID int) (*domain.ChatWallpaperEvent, error)
+	SetWallpaper(ctx context.Context, userID int, payload string, uploadID int64) (*domain.ChatWallpaperEvent, error)
+	DeleteWallpaper(ctx context.Context, userID int) (*domain.ChatWallpaperEvent, error)
 }
 
 type BlockApp interface {

@@ -146,6 +146,8 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 			SELECT upload_id, uploader_id AS user_id FROM chat_local_wallpapers WHERE chat_id = ANY($1)
 			UNION ALL
 			SELECT upload_id, uploader_id AS user_id FROM chat_local_wallpapers WHERE user_id = $2
+			UNION ALL
+			SELECT upload_id, uploader_id AS user_id FROM user_wallpapers WHERE user_id = $2
 		) refs
 	`, pq.Array(deletedChatIDs), userID); err != nil {
 		metrics.ObserveDB("user_delete_account", time.Since(start), err)
@@ -220,6 +222,7 @@ func (r *UserRepo) DeleteAccount(ctx context.Context, userID int) ([]int, []int,
 		`DELETE FROM reports WHERE reporter_id = $1 OR reported_user_id = $1`,
 		`DELETE FROM message_deletions WHERE user_id = $1`,
 		`DELETE FROM chat_deletions WHERE user_id = $1`,
+		`DELETE FROM user_wallpapers WHERE user_id = $1`,
 		`DELETE FROM users WHERE id = $1`,
 	} {
 		if _, err := tx.ExecContext(ctx, query, userID); err != nil {
