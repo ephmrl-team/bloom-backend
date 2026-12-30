@@ -37,3 +37,7 @@ type ChatApp interface {
 type BlockRepo interface {
 	IsBlockedBetween(userA, userB int) (bool, error)
 }
+
+type ActivityTracker interface {
+	TrackMessage(chatID, userID int)
+}

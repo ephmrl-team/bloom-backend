@@ -57,5 +57,7 @@ func (a *AuthApp) Register(req *domain.KeysRequest) (string, *domain.User, *doma
 		return "", nil, nil, err
 	}
 
+	a.activity.TrackUserActivity(finalUser.ID)
+
 	return token, finalUser, session, nil
 }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/ephmrl-team/bloom-backend/internal/domain"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/activity"
 	"github.com/ephmrl-team/bloom-backend/internal/transport/ws/events"
 	"github.com/ephmrl-team/bloom-backend/internal/transport/ws/types"
 	"github.com/gofiber/websocket/v2"
@@ -16,7 +17,7 @@ const (
 	maxMessageSize = 4 << 10
 )
 
-func HandleWS(hub *types.Hub) func(c *websocket.Conn) {
+func HandleWS(hub *types.Hub, activity *activity.Tracker) func(c *websocket.Conn) {
 	return func(c *websocket.Conn) {
 		defer c.Close()
 		clientToken := c.Query("token")
@@ -31,6 +32,7 @@ func HandleWS(hub *types.Hub) func(c *websocket.Conn) {
 
 		hub.RegisterUser(session.UserID, session.ID, client)
 		_ = hub.Presence.Touch(session.UserID)
+		activity.TrackUserActivity(session.UserID)
 		go client.WritePump()
 
 		defer func() {
@@ -55,6 +57,7 @@ func HandleWS(hub *types.Hub) func(c *websocket.Conn) {
 			}
 			c.SetReadDeadline(time.Now().Add(pongWait))
 			_ = hub.Presence.Touch(session.UserID)
+			activity.TrackUserActivity(session.UserID)
 			return nil
 		})
 

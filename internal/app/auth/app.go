@@ -9,6 +9,7 @@ type AuthApp struct {
 	keysApp    KeysApp
 	users      UserRepo
 	rdb        *redis.Client
+	activity   ActivityTracker
 }
 
 func NewAuthApp(
@@ -16,11 +17,13 @@ func NewAuthApp(
 	keysApp KeysApp,
 	users UserRepo,
 	rdb *redis.Client,
+	activity ActivityTracker,
 ) *AuthApp {
 	return &AuthApp{
 		sessionApp: sessionApp,
 		keysApp:    keysApp,
 		users:      users,
 		rdb:        rdb,
+		activity:   activity,
 	}
 }

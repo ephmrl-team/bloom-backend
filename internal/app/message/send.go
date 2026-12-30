@@ -62,6 +62,10 @@ func (m *MessageApp) Send(ctx context.Context, user_id int, message *domain.Sock
 		return nil, nil, false, domain.Failed("failed to create message")
 	}
 
+	if !replayed {
+		m.activity.TrackMessage(chat.ID, user_id)
+	}
+
 	createdMessage := &domain.MessageWithReply{
 		Message:        *newMessage,
 		ReplyToMessage: replyTo,

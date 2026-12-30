@@ -73,5 +73,7 @@ func (a *AuthApp) LoginFinish(user_id, signature string) (string, *domain.User, 
 		return "", nil, nil, domain.Failed("failed to create session")
 	}
 
+	a.activity.TrackUserActivity(user.ID)
+
 	return token, user, session, nil
 }

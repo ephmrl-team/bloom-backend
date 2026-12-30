@@ -69,6 +69,55 @@ var (
 		},
 		[]string{"operation", "result"},
 	)
+
+	ActiveUsersDaily = prometheus.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "active_users_daily",
+			Help: "Unique users active in the current UTC day (DAU)",
+		},
+	)
+
+	ActiveUsersMonthly = prometheus.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "active_users_monthly",
+			Help: "Unique users active in the last 30 UTC days (MAU)",
+		},
+	)
+
+	MessageSendersDaily = prometheus.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "message_senders_daily",
+			Help: "Unique users who sent at least one message in the current UTC day",
+		},
+	)
+
+	MessageSendersMonthly = prometheus.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "message_senders_monthly",
+			Help: "Unique users who sent at least one message in the last 30 UTC days",
+		},
+	)
+
+	ActiveChatsDaily = prometheus.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "active_chats_daily",
+			Help: "Unique chats with at least one new message in the current UTC day",
+		},
+	)
+
+	ActiveChatsMonthly = prometheus.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "active_chats_monthly",
+			Help: "Unique chats with at least one new message in the last 30 UTC days",
+		},
+	)
+
+	MessagesSentTotal = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Name: "messages_sent_total",
+			Help: "Total number of new messages sent",
+		},
+	)
 )
 
 func Init() {
@@ -81,5 +130,12 @@ func Init() {
 		DbQueryDurationSeconds,
 		DbErrorsTotal,
 		CacheOpsTotal,
+		ActiveUsersDaily,
+		ActiveUsersMonthly,
+		MessageSendersDaily,
+		MessageSendersMonthly,
+		ActiveChatsDaily,
+		ActiveChatsMonthly,
+		MessagesSentTotal,
 	)
 }

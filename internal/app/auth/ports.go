@@ -18,6 +18,10 @@ type KeysApp interface {
 	GetUserKeys(user_id int, keys_type string) (*domain.EncryptedKeys, error)
 }
 
+type ActivityTracker interface {
+	TrackUserActivity(userID int)
+}
+
 type UserRepo interface {
 	GetByID(id int) (*domain.User, error)
 	GetByUsername(username string) (*domain.User, error)

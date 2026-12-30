@@ -27,6 +27,7 @@ import (
 	"github.com/ephmrl-team/bloom-backend/internal/bunny/objectstorage"
 	"github.com/ephmrl-team/bloom-backend/internal/config"
 	"github.com/ephmrl-team/bloom-backend/internal/metrics"
+	"github.com/ephmrl-team/bloom-backend/internal/pkg/activity"
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/apns"
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/cache"
 	"github.com/ephmrl-team/bloom-backend/internal/pkg/logger"
@@ -82,6 +83,8 @@ func main() {
 	}
 
 	metrics.Init()
+	activityTracker := activity.NewTracker(rdb)
+	defer activityTracker.Close()
 	cacheClient := cache.New(rdb)
 	storage := objectstorage.New(cfg)
 	filesStorage := objectstorage.NewFiles(cfg)
@@ -103,13 +106,13 @@ func main() {
 
 	sessionApp := sessionapp.NewSessionApp(sessionRepo, userRepo, jwtSvc, tokenSvc)
 	keysApp := keysapp.NewKeysApp(keysRepo, userRepo)
-	authApp := authapp.NewAuthApp(sessionApp, keysApp, userRepo, rdb)
+	authApp := authapp.NewAuthApp(sessionApp, keysApp, userRepo, rdb, activityTracker)
 	exchangeApp := exchangeapp.NewExchangeApp(sessionApp, userRepo, rdb)
 	presenceApp := presenceapp.NewPresenceApp(rdb)
 	blockApp := blockapp.NewBlockApp(userRepo, userBlockRepo)
 	userApp := userapp.NewUserApp(userRepo, presenceApp, rdb, storage, cfg.AvatarSettings())
 	chatApp := chatapp.NewChatApp(chatRepo, messageRepo, chatMuteRepo, chatPinRepo, userBlockRepo)
-	messageApp := messageapp.NewMessageApp(messageRepo, chatApp, userBlockRepo)
+	messageApp := messageapp.NewMessageApp(messageRepo, chatApp, userBlockRepo, activityTracker)
 	reportApp := reportapp.NewReportApp(reportRepo, userRepo)
 	favoriteApp := favoriteapp.NewFavoriteApp(favoriteRepo)
 	mediaApp := mediaapp.NewMediaApp(mediaRepo, filesStorage, cfg.MediaSettings())
@@ -200,7 +203,7 @@ func main() {
 
 	fiberApp.Use(middleware.MetricsMiddleware())
 
-	authMiddleware := middleware.NewAuthMiddleware(sessionApp)
+	authMiddleware := middleware.NewAuthMiddleware(sessionApp, activityTracker)
 
 	authGroup := fiberApp.Group("/auth")
 	exchangeGroup := fiberApp.Group("/exchange")
@@ -278,7 +281,7 @@ func main() {
 
 	fiberApp.Get("/metrics", middleware.TokenProtection(cfg.Metrics.PrometheusSecret), adaptor.HTTPHandler(promhttp.Handler()))
 
-	fiberApp.Get("/ws", websocket.New(handler.HandleWS(hub)))
+	fiberApp.Get("/ws", websocket.New(handler.HandleWS(hub, activityTracker)))
 	fiberApp.Get("/exchange/ws", websocket.New(exchangehandler.HandleExchangeWS(hub, exchangeApp)))
 
 	log.Fatal(fiberApp.Listen(fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)))
